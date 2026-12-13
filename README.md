@@ -2,7 +2,7 @@
 
 Store Android, deux consoles et API — Motema Technologies, décembre 2026.
 
-- **Client Flutter** : catalogue public, recherche, jeux, fiches, avis en cœurs, commentaires imbriqués, téléchargement et installation.
+- **Client Flutter** : catalogue public, recherche, jeux, fiches, lecteur vidéo intégré, avis en cœurs, commentaires imbriqués, téléchargement et installation.
 - **Console développeur** : création en trois étapes, dépôt drag-and-drop du logo, de la vidéo et des captures téléphone/tablette, soumission et suivi.
 - **Console d’administration** : file de validation, décisions motivées, éditeurs, catalogue, signalements, utilisateurs, audit.
 - **API NestJS** : catalogue, OTP, éditeurs, atelier d’analyse, publication, avis, administration, stockage local.

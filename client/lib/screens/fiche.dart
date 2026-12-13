@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
 import '../api.dart';
 import '../main.dart';
 import '../theme.dart';
 import '../widgets/coeur_chargement.dart';
 import '../widgets/image_api.dart';
 import '../widgets/avis_app.dart';
+import '../widgets/video_inline.dart';
 import 'connexion.dart';
 import 'telechargements.dart';
 
@@ -220,7 +220,10 @@ class _FicheState extends State<Fiche> {
                     ),
                     if (urlVideo != null) ...[
                       const SizedBox(height: 24),
-                      _CarteVideo(api: api, url: urlVideo, sombre: sombre),
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 680),
+                        child: VideoInline(url: urlVideo),
+                      ),
                     ],
                     if (captures.isNotEmpty) ...[
                       const SizedBox(height: 28),
@@ -397,54 +400,6 @@ class _FicheState extends State<Fiche> {
           ),
         ]),
       );
-}
-
-
-class _CarteVideo extends StatelessWidget {
-  const _CarteVideo({required this.api, required this.url, required this.sombre});
-
-  final Api api;
-  final String url;
-  final bool sombre;
-
-  @override
-  Widget build(BuildContext context) {
-    final texte = sombre ? Encre.texteSombre : Encre.nuit;
-    return InkWell(
-      borderRadius: BorderRadius.circular(12),
-      onTap: () async {
-        final cible = Api.assetUrl(url);
-        if (cible == null) return;
-        await launchUrl(Uri.parse(cible), mode: LaunchMode.externalApplication);
-      },
-      child: Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: sombre ? Encre.papierSombre : Colors.white,
-          border: Border.all(color: Encre.trait),
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Row(children: [
-          Container(
-            width: 52,
-            height: 52,
-            decoration: const BoxDecoration(color: Encre.nuit, shape: BoxShape.circle),
-            child: const Icon(Icons.play_arrow, color: Colors.white, size: 24),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Vidéo de présentation',
-                  style: corps(14, poids: FontWeight.w500, couleur: texte)),
-              const SizedBox(height: 2),
-              Text('Voir la démonstration', style: corps(12, couleur: Encre.gris)),
-            ]),
-          ),
-          Icon(Icons.open_in_new, size: 16, color: Encre.gris),
-        ]),
-      ),
-    );
-  }
 }
 
 
