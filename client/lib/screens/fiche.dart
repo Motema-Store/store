@@ -113,7 +113,9 @@ class _FicheState extends State<Fiche> {
             IconButton(
               tooltip: _favori ? 'Retirer des favoris' : 'Ajouter aux favoris',
               icon: Icon(_favori ? Icons.favorite : Icons.favorite_border, size: 20),
-              onPressed: () {
+              onPressed: !Reseau.enLigne.value
+                  ? null
+                  : () {
                 if (!SessionScope.of(context).connecte) {
                   Navigator.of(context).push(
                       MaterialPageRoute(builder: (_) => const Connexion()));
@@ -193,7 +195,7 @@ class _FicheState extends State<Fiche> {
                         child: SizedBox(
                           width: double.infinity,
                           child: FilledButton.icon(
-                            onPressed: _versions.isEmpty
+                            onPressed: _versions.isEmpty || !Reseau.enLigne.value
                                 ? null
                                 : () {
                                     if (!Reseau.enLigne.value) {
