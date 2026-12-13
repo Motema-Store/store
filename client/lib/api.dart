@@ -78,6 +78,9 @@ class Api {
     return jsonDecode(texte);
   }
 
+  /// Envoie une requête avec le client épinglé (téléchargement de paquets).
+  Future<http.StreamedResponse> envoyer(http.BaseRequest requete) => _client.send(requete);
+
   Future<dynamic> get(String chemin) async =>
       _lire(await _client.get(Uri.parse('$base$chemin'), headers: _entetes()));
 

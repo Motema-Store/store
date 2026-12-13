@@ -76,8 +76,7 @@ class _TelechargementsState extends State<Telechargements> {
     var recus = 0;
     debugPrint('DL: début ${paquet['url']}');
     try {
-      final client = http.Client();
-      final reponse = await client.send(
+      final reponse = await session.api.envoyer(
         http.Request('GET', Uri.parse(paquet['url'] as String)),
       );
       if (reponse.statusCode != 200) {
