@@ -47,7 +47,6 @@ console-admin/console Motema
 deploy/       services, passerelle, Docker, TLS
 out/          cahier des charges, conception, backlog, note de version
 recette/      plan de recette et 106 cas
-audit-ui/     rapport d’audit d’interface (hors application)
 ```
 
 ## Points d’attention
