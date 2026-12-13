@@ -1,0 +1,367 @@
+import { Injectable } from '@nestjs/common';
+import { z } from 'zod';
+import { one, query } from '../db/pool';
+import { ApiError, introuvable } from '../common/errors';
+import { parse } from '../common/zod';
+import { journaliser } from '../common/audit';
+import { PublicationService } from '../publication/publication.service';
+import { NotificationService } from '../notification/notification.service';
+
+@Injectable()
+export class AdminService {
+  constructor(
+    private readonly publication: PublicationService,
+    private readonly notifications: NotificationService,
+  ) {}
+
+  private acteur(compte: any) {
+    return { id: compte.id, nom: compte.nom ?? compte.email ?? 'Console', type: 'CONSOLE' as const };
+  }
+
+  async utilisateurs(q?: string, statut?: string, limit = 50) {
+    const args: any[] = [];
+    const where: string[] = [];
+    if (q) {
+      args.push(`%${q}%`);
+      where.push(`(telephone ilike $${args.length} or nom ilike $${args.length})`);
+    }
+    if (statut) {
+      args.push(statut);
+      where.push(`statut = $${args.length}`);
+    }
+    args.push(Math.min(Number(limit) || 50, 100));
+    const rows = await query(
+      `select u.*, (select count(*) from appareil a where a.utilisateur_id = u.id) as appareils,
+              (select count(*) from telechargement t where t.utilisateur_id = u.id) as telechargements
+       from utilisateur u
+       ${where.length ? 'where ' + where.join(' and ') : ''}
+       order by cree_le desc limit $${args.length}`,
+      args,
+    );
+    return {
+      data: rows.map((u: any) => ({
+        id: u.id,
+        telephone: u.telephone.slice(0, 5) + '•••' + u.telephone.slice(-2),
+        nom: u.nom, statut: u.statut, creeLe: u.cree_le,
+        appareils: Number(u.appareils), telechargements: Number(u.telechargements),
+        dernierAcces: null,
+      })),
+    };
+  }
+
+  async suspendreUtilisateur(id: string, brut: unknown, compte: any) {
+    const { suspendu, motif } = parse(
+      z.object({ suspendu: z.boolean(), motif: z.string().min(3).max(500) }), brut,
+    );
+    const u = await one<any>(`select * from utilisateur where id = $1`, [id]);
+    if (!u) throw introuvable('Ce compte');
+    await query(`update utilisateur set statut = $2 where id = $1`, [id, suspendu ? 'SUSPENDU' : 'ACTIF']);
+    if (suspendu) await query(`update session set revoque_le = now() where utilisateur_id = $1 and revoque_le is null`, [id]);
+    await journaliser(this.acteur(compte), suspendu ? 'utilisateur.suspendre' : 'utilisateur.reactiver',
+      'utilisateur', id, { statut: u.statut }, { statut: suspendu ? 'SUSPENDU' : 'ACTIF', motif });
+  }
+
+  async editeurs(statut?: string) {
+    const rows = await query(
+      `select e.*, (select count(*) from piece_editeur p where p.editeur_id = e.id) as pieces_n
+       from editeur e ${statut ? 'where e.statut_verification = $1' : ''}
+       order by e.cree_le desc`,
+      statut ? [statut] : [],
+    );
+    return {
+      data: rows.map((e: any) => ({
+        id: e.id, nomPublic: e.nom_public, type: e.type, statut: e.statut_verification,
+        pieces: [], telephoneVerifie: true, emailVerifie: true,
+      })),
+    };
+  }
+
+  async verifierEditeur(id: string, brut: unknown, compte: any) {
+    const { decision, motif } = parse(
+      z.object({ decision: z.enum(['VERIFIE', 'REFUSE']), motif: z.string().min(3).max(500) }), brut,
+    );
+    const e = await one<any>(`select * from editeur where id = $1`, [id]);
+    if (!e) throw introuvable('Cet éditeur');
+    await query(`update editeur set statut_verification = $2 where id = $1`, [id, decision]);
+    await journaliser(this.acteur(compte), `editeur.${decision.toLowerCase()}`, 'editeur', id,
+      { statut: e.statut_verification }, { statut: decision, motif });
+  }
+
+  async soumissions(statut?: string, affecteA?: string) {
+    const args: any[] = [];
+    const where: string[] = [];
+    if (statut) { args.push(statut); where.push(`s.statut = $${args.length}`); }
+    if (affecteA) { args.push(affecteA); where.push(`s.testeur_id = $${args.length}`); }
+    const rows = await query(
+      `select s.*, a.nom as app_nom, e.nom_public as ed_nom, c.nom as testeur_nom,
+              extract(epoch from now() - s.soumise_le) / 3600 as age_heures
+       from soumission s
+       join application a on a.id = s.application_id
+       join editeur e on e.id = a.editeur_id
+       left join compte_console c on c.id = s.testeur_id
+       ${where.length ? 'where ' + where.join(' and ') : ''}
+       order by s.soumise_le asc`,
+      args,
+    );
+    return {
+      data: rows.map((s: any) => ({
+        id: s.id, reference: s.reference, statut: s.statut,
+        applicationId: s.application_id, versionId: s.version_id,
+        soumiseLe: s.soumise_le, decideeLe: s.decidee_le,
+        applicationNom: s.app_nom, editeurNom: s.ed_nom,
+        affecteA: s.testeur_id ? { id: s.testeur_id, nom: s.testeur_nom } : null,
+        ageHeures: Math.round(Number(s.age_heures)),
+      })),
+    };
+  }
+
+  async detailSoumission(id: string) {
+    const s = await one<any>(
+      `select s.*, a.nom as app_nom, a.slug, a.package_name, e.nom_public as ed_nom,
+              v.version_name, v.version_code, v.min_sdk, c.nom as testeur_nom
+       from soumission s
+       join application a on a.id = s.application_id
+       join editeur e on e.id = a.editeur_id
+       join version v on v.id = s.version_id
+       left join compte_console c on c.id = s.testeur_id
+       where s.id = $1`,
+      [id],
+    );
+    if (!s) throw introuvable('Cette soumission');
+    const controles = await query(`select * from controle where soumission_id = $1 order by execute_le`, [id]);
+    const decision = await one<any>(`select * from decision where soumission_id = $1`, [id]);
+    const messages = await query(`select * from message_soumission where soumission_id = $1 order by cree_le`, [id]);
+    const equipe = await this.equipe();
+    return {
+      id: s.id, reference: s.reference, statut: s.statut,
+      applicationId: s.application_id, versionId: s.version_id,
+      soumiseLe: s.soumise_le, decideeLe: s.decidee_le,
+      applicationNom: s.app_nom, slug: s.slug, packageName: s.package_name,
+      editeurNom: s.ed_nom, versionNom: s.version_name, versionCode: s.version_code, minSdk: s.min_sdk,
+      affecteA: s.testeur_id ? { id: s.testeur_id, nom: s.testeur_nom } : null,
+      pointsDeTest: s.points_de_test ?? [],
+      controles: controles.map((c: any) => ({
+        id: c.id, type: c.type, verdict: c.verdict, details: c.details,
+        rapportUrl: c.rapport_url, executeLe: c.execute_le, dureeMs: c.duree_ms,
+      })),
+      decision: decision ? {
+        id: decision.id, resultat: decision.resultat, motifCode: decision.motif_code,
+        commentaire: decision.commentaire, decideurId: decision.decideur_id,
+        decideeLe: decision.decidee_le, publicationPlanifiee: decision.publication_planifiee,
+      } : null,
+      messages: messages.map((m: any) => ({
+        id: m.id, auteur: m.auteur_type, corps: m.corps, creeLe: m.cree_le,
+      })),
+      equipe: equipe.data,
+    };
+  }
+
+  async equipe() {
+    const rows = await query(
+      `select id, nom, email, role from compte_console
+       where actif and role <> 'EDITEUR' order by role, nom`,
+    );
+    return { data: rows };
+  }
+
+  async affecter(id: string, brut: unknown, compte: any) {
+    const { testeurId } = parse(z.object({ testeurId: z.string().uuid() }), brut);
+    const s = await one<any>(`select * from soumission where id = $1`, [id]);
+    if (!s) throw introuvable('Cette soumission');
+    const t = await one<any>(`select * from compte_console where id = $1 and actif`, [testeurId]);
+    if (!t || !['TESTEUR', 'RESP_VALIDATION'].includes(t.role)) {
+      throw new ApiError(409, 'TRANSITION_FORBIDDEN', 'Compte inadapté', 'Le compte visé n’a pas le rôle testeur.');
+    }
+    await query(`update soumission set testeur_id = $2, affectee_le = now(), statut = 'EN_TEST'
+                 where id = $1 and statut in ('EN_ATTENTE','EN_TEST')`, [id, testeurId]);
+    await journaliser(this.acteur(compte), 'soumission.affecter', 'soumission', id,
+      { testeur: s.testeur_id }, { testeur: testeurId });
+  }
+
+  async decider(id: string, brut: unknown, compte: any) {
+    const { resultat, motifCode, commentaire, publicationPlanifiee } = parse(
+      z.object({
+        resultat: z.enum(['APPROUVER', 'CORRECTION', 'REJETER']),
+        motifCode: z.enum(['CONFORME', 'ANOMALIE_FONCTIONNELLE', 'SECURITE', 'INFORMATIONS_INEXACTES', 'CONTENU', 'DROITS']),
+        commentaire: z.string().min(10).max(2000),
+        publicationPlanifiee: z.string().datetime().optional(),
+      }),
+      brut,
+    );
+    const s = await one<any>(`select * from soumission where id = $1`, [id]);
+    if (!s) throw introuvable('Cette soumission');
+    if (['PUBLIEE', 'REJETEE', 'ARCHIVEE', 'CORRECTION', 'APPROUVEE'].includes(s.statut)) {
+      throw new ApiError(409, 'TRANSITION_FORBIDDEN', 'Soumission déjà décidée');
+    }
+
+    const d = await one<any>(
+      `insert into decision (soumission_id, resultat, motif_code, commentaire, decideur_id, publication_planifiee)
+       values ($1,$2,$3,$4,$5,$6) returning *`,
+      [id, resultat, motifCode, commentaire, compte.id, publicationPlanifiee ?? null],
+    );
+    const statut = resultat === 'APPROUVER' ? 'APPROUVEE' : resultat === 'CORRECTION' ? 'CORRECTION' : 'REJETEE';
+    await query(`update soumission set statut = $2, decidee_le = now() where id = $1`, [id, statut]);
+    if (statut !== 'APPROUVEE') {
+      await query(`update version set statut = 'BROUILLON' where id = $1`, [s.version_id]);
+    }
+    await journaliser(this.acteur(compte), `decision.${resultat.toLowerCase()}`, 'soumission', id,
+      { statut: s.statut }, { statut, motifCode });
+
+    const differe = publicationPlanifiee && new Date(publicationPlanifiee).getTime() > Date.now();
+    if (resultat === 'APPROUVER' && !differe) {
+      await this.publication.publier(id, { id: compte.id, nom: compte.nom ?? 'Console' });
+    }
+
+    return {
+      id: d!.id, resultat: d!.resultat, motifCode: d!.motif_code, commentaire: d!.commentaire,
+      decideurId: d!.decideur_id, decideeLe: d!.decidee_le, publicationPlanifiee: d!.publication_planifiee,
+    };
+  }
+
+  async catalogue(type?: string) {
+    const data: any[] = [];
+    if (!type || type === 'CATEGORIE') {
+      const cats = await query(
+        `select c.*, (select count(*) from application a where a.categorie_id = c.id) as n
+         from categorie c order by c.rubrique, c.ordre`,
+      );
+      data.push(...cats.map((c: any) => ({
+        id: c.id, type: 'CATEGORIE', libelle: c.libelle, parentId: c.parent_id,
+        rubrique: c.rubrique, ordre: c.ordre, nombreApplications: Number(c.n),
+      })));
+    }
+    if (!type || type === 'SECTEUR') {
+      const sec = await query(`select * from secteur order by ordre`);
+      data.push(...sec.map((s: any) => ({
+        id: s.id, type: 'SECTEUR', libelle: s.libelle, parentId: null,
+        rubrique: null, ordre: s.ordre, nombreApplications: 0,
+      })));
+    }
+    if (!type || type === 'SELECTION') {
+      const sel = await query(`select * from selection order by ordre`);
+      data.push(...sel.map((s: any) => ({
+        id: s.id, type: 'SELECTION', libelle: s.libelle, parentId: null,
+        rubrique: null, ordre: s.ordre, nombreApplications: 0,
+      })));
+    }
+    return { data };
+  }
+
+  async creerNoeud(brut: unknown, compte: any) {
+    const d = parse(
+      z.object({
+        type: z.enum(['CATEGORIE', 'SECTEUR', 'SELECTION']),
+        libelle: z.string().min(2).max(80),
+        parentId: z.string().uuid().optional(),
+        rubrique: z.enum(['APPLICATION', 'JEU']).optional(),
+      }),
+      brut,
+    );
+    let n: any;
+    if (d.type === 'CATEGORIE') {
+      n = await one<any>(
+        `insert into categorie (libelle, rubrique, parent_id, ordre)
+         values ($1, coalesce($2,'APPLICATION'), $3, 99) returning *`,
+        [d.libelle, d.rubrique ?? null, d.parentId ?? null],
+      );
+    } else if (d.type === 'SECTEUR') {
+      n = await one<any>(`insert into secteur (libelle, ordre) values ($1, 99) returning *`, [d.libelle]);
+    } else {
+      n = await one<any>(`insert into selection (libelle, ordre) values ($1, 99) returning *`, [d.libelle]);
+    }
+    await journaliser(this.acteur(compte), 'catalogue.creer', d.type.toLowerCase(), n!.id, null, { libelle: d.libelle });
+    return {
+      id: n!.id, type: d.type, libelle: n!.libelle, parentId: n!.parent_id ?? null,
+      rubrique: n!.rubrique ?? null, ordre: n!.ordre, nombreApplications: 0,
+    };
+  }
+
+  async signalements(statut?: string) {
+    const rows = await query(
+      `select s.*, a.nom as app_nom,
+              (select count(*) from signalement s2 where s2.application_id = s.application_id and s2.motif = s.motif) as groupe
+       from signalement s join application a on a.id = s.application_id
+       ${statut ? 'where s.statut = $1' : ''}
+       order by s.cree_le desc`,
+      statut ? [statut] : [],
+    );
+    return {
+      data: rows.map((s: any) => ({
+        id: s.id, statut: s.statut, motif: s.motif, applicationId: s.application_id,
+        message: s.message, creeLe: s.cree_le, traiteLe: s.traite_le,
+        applicationNom: s.app_nom, groupe: Number(s.groupe), gravite: 'MOYENNE',
+      })),
+    };
+  }
+
+  async traiterSignalement(id: string, brut: unknown, compte: any) {
+    const { statut, motif } = parse(
+      z.object({ statut: z.enum(['TRAITE', 'REJETE']), motif: z.string().min(3).max(500) }), brut,
+    );
+    const s = await one<any>(`select * from signalement where id = $1`, [id]);
+    if (!s) throw introuvable('Ce signalement');
+    await query(
+      `update signalement set statut = $2, traite_le = now(), traite_par = $3 where id = $1`,
+      [id, statut, compte.id],
+    );
+    await journaliser(this.acteur(compte), `signalement.${statut.toLowerCase()}`, 'signalement', id,
+      { statut: s.statut }, { statut, motif });
+    await this.notifications.notifierSignalement(s.utilisateur_id, s.application_id, statut);
+  }
+
+  async suspendreApp(id: string, brut: unknown, compte: any) {
+    const { suspendue, motif } = parse(
+      z.object({ suspendue: z.boolean(), motif: z.string().min(3).max(500) }), brut,
+    );
+    const a = await one<any>(`select * from application where id = $1`, [id]);
+    if (!a) throw introuvable('Cette application');
+    await query(`update application set statut = $2, maj_le = now() where id = $1`,
+      [id, suspendue ? 'SUSPENDUE' : 'PUBLIEE']);
+    await journaliser(this.acteur(compte), suspendue ? 'application.suspendre' : 'application.reintegrer',
+      'application', id, { statut: a.statut }, { statut: suspendue ? 'SUSPENDUE' : 'PUBLIEE', motif });
+  }
+
+  async stats(periode = '30j') {
+    const jours = periode === '7j' ? 7 : periode === '90j' ? 90 : 30;
+    const [comptes, attente, delai, top] = await Promise.all([
+      query(`select
+        (select count(*) from utilisateur) as utilisateurs,
+        (select count(*) from editeur) as editeurs,
+        (select count(*) from application where statut='PUBLIEE' and rubrique='APPLICATION') as apps,
+        (select count(*) from application where statut='PUBLIEE' and rubrique='JEU') as jeux,
+        (select count(*) from telechargement where horodatage > now() - ($1 || ' days')::interval) as telechargements`,
+        [String(jours)]),
+      one<{ n: string }>(`select count(*)::text as n from soumission where statut in ('EN_ATTENTE','EN_TEST')`),
+      one<{ h: number | null }>(
+        `select percentile_cont(0.5) within group (order by extract(epoch from decidee_le - soumise_le)/3600) as h
+         from soumission where decidee_le is not null`),
+      query(`select a.id, a.nom, count(t.id) as n from telechargement t
+             join version v on v.id = t.version_id join application a on a.id = v.application_id
+             group by a.id, a.nom order by n desc limit 5`),
+    ]);
+    const c: any = comptes[0] ?? {};
+    return {
+      periode: `${jours}j`,
+      utilisateurs: Number(c.utilisateurs ?? 0),
+      editeurs: Number(c.editeurs ?? 0),
+      applicationsPubliees: Number(c.apps ?? 0),
+      jeuxPublies: Number(c.jeux ?? 0),
+      telechargements: Number(c.telechargements ?? 0),
+      soumissionsEnAttente: Number(attente?.n ?? 0),
+      delaiMedianHeures: delai?.h == null ? null : Math.round(Number(delai.h) * 10) / 10,
+      topTelechargements: top.map((t: any) => ({ applicationId: t.id, nom: t.nom, telechargements: Number(t.n) })),
+    };
+  }
+
+  async audit(limit = 50) {
+    const rows = await query(`select * from journal_audit order by horodatage desc limit $1`, [Math.min(Number(limit) || 50, 200)]);
+    return {
+      data: rows.map((r: any) => ({
+        id: Number(r.id),
+        acteur: { id: r.acteur_id, nom: r.acteur_nom, type: r.acteur_type },
+        action: r.action, cible: r.cible_id,
+        avant: r.avant, apres: r.apres, horodatage: r.horodatage,
+      })),
+    };
+  }
+}

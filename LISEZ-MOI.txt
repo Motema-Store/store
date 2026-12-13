@@ -1,0 +1,74 @@
+MOTEMA STORE — DOSSIER DE CONCEPTION INITIALE
+Motema Technologies · décembre 2026
+
+
+CE QUE CONTIENT CE DOSSIER
+--------------------------
+
+Deux pièces, produites à partir de la note descriptive du produit
+(version 1.0) et dans les gabarits du référentiel REF-SD-001.
+
+  01  MOT-CDC-001_Cahier_des_charges.docx  /  .pdf
+      14 pages. Ce que le produit doit faire, pour qui, et à quelles
+      conditions on le déclarera conforme. 50 exigences avec critère
+      d'acceptation, 16 règles métier, besoins non fonctionnels
+      chiffrés, risques, dépendances, plan de recette, métriques.
+
+  02  MOT-TECH-001_Dossier_de_conception.docx  /  .pdf
+      18 pages. Comment on construit, et pourquoi de cette façon.
+      Architecture, trois vues du modèle de données, cycle de vie
+      d'une soumission, 49 routes d'interface, sécurité, volumétrie,
+      alternatives écartées, découpage en sept lots.
+
+
+QUI LIT QUOI, DANS QUEL ORDRE
+-----------------------------
+
+  Direction générale ........... 01, puis les sections 1, 6, 10 de 02
+  Responsable du produit ....... 01 en entier, puis 02 sections 1, 2, 12
+  Responsable technique ........ 02 en entier ; 01 pour les exigences
+  Équipe de développement ...... 02 en entier, 01 en référence
+  Prestataire ou intégrateur ... 02 en entier, à remettre avec 01
+
+
+CE QUI EST PRODUIT À PARTIR DE CES DEUX PIÈCES
+----------------------------------------------
+
+  - Les maquettes des trois surfaces (aucune n'existe à ce jour : la
+    section 5 du cahier des charges décrit les écrans en attendant).
+  - Le contrat OpenAPI des 49 routes, au lot M0.
+  - Les gabarits de suivi du référentiel, dupliqués depuis
+    05_gabarits du dossier REF-SD-001 : ticket, dossier de conception,
+    procès-verbal de recette, runbook, contrôle sécurité.
+
+
+TROIS POINTS QUI RESTENT OUVERTS
+--------------------------------
+
+  1. Les noms des responsables (sponsor, produit, validation) ne sont
+     pas renseignés : ils ne sont pas inventés.
+  2. La pile Kotlin pour le client Android est un écart au standard
+     STD-DEV-001 (Flutter). Il est argumenté dans 02, section 10, et
+     doit être ratifié à la porte G3.
+  3. Aucun test d'intrusion, aucune mesure de performance, aucune
+     campagne d'usage n'a été conduite : les chiffres des deux
+     documents sont des cibles de recette, pas des constats.
+
+
+FIGURES
+-------
+
+  out/figures/architecture.png         trois clients, une API
+  out/figures/mcd-1-utilisateurs.png   comptes et personnalisation
+  out/figures/mcd-2-catalogue.png      éditeurs, applications, versions
+  out/figures/mcd-3-validation.png     soumissions et décisions
+  out/figures/etats-soumission.png     cycle de vie d'une soumission
+
+
+REPRODUIRE LES DOCUMENTS
+------------------------
+
+  ~/opt/docs/.venv/bin/python figs.py        # figures
+  ~/opt/docs/.venv/bin/python build_cdc.py   # cahier des charges
+  ~/opt/docs/.venv/bin/python build_tech.py  # dossier de conception
+  soffice --headless --convert-to pdf out/*.docx --outdir out

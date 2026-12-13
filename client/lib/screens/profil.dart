@@ -1,0 +1,126 @@
+import 'package:flutter/material.dart';
+import '../main.dart';
+import '../theme.dart';
+import '../widgets/marque.dart';
+import 'secteur.dart';
+import 'favoris.dart';
+import 'notifications.dart';
+import 'mes_applis.dart';
+
+class Profil extends StatefulWidget {
+  const Profil({super.key});
+  @override
+  State<Profil> createState() => _ProfilState();
+}
+
+class _ProfilState extends State<Profil> {
+  Future<void> _apparence() async {
+    final choix = await showModalBottomSheet<ThemeMode>(
+      context: context,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      builder: (context) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          const SizedBox(height: 12),
+          ListTile(
+            title: const Text('Système'),
+            trailing: modeTheme.value == ThemeMode.system ? const Icon(Icons.check, size: 18) : null,
+            onTap: () => Navigator.pop(context, ThemeMode.system),
+          ),
+          ListTile(
+            title: const Text('Clair'),
+            trailing: modeTheme.value == ThemeMode.light ? const Icon(Icons.check, size: 18) : null,
+            onTap: () => Navigator.pop(context, ThemeMode.light),
+          ),
+          ListTile(
+            title: const Text('Sombre'),
+            trailing: modeTheme.value == ThemeMode.dark ? const Icon(Icons.check, size: 18) : null,
+            onTap: () => Navigator.pop(context, ThemeMode.dark),
+          ),
+          const SizedBox(height: 12),
+        ]),
+      ),
+    );
+    if (choix != null) {
+      await definirModeTheme(choix);
+      if (mounted) setState(() {});
+    }
+  }
+
+  String get _libelleMode => switch (modeTheme.value) {
+        ThemeMode.light => 'Clair',
+        ThemeMode.dark => 'Sombre',
+        ThemeMode.system => 'Système',
+      };
+
+  @override
+  Widget build(BuildContext context) {
+    final sombre = Theme.of(context).brightness == Brightness.dark;
+    final texte = sombre ? Encre.texteSombre : Encre.nuit;
+    final session = SessionScope.of(context);
+    final u = session.utilisateur ?? {};
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('Profil')),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
+        children: [
+          Row(children: [
+            Marque(u['nom'] as String? ?? 'Moi', taille: 54, rayon: 16),
+            const SizedBox(width: 16),
+            Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(u['nom'] as String? ?? 'Votre compte',
+                  style: corps(16, poids: FontWeight.w500, couleur: texte)),
+              Text(u['telephone'] as String? ?? '',
+                  style: corps(11, couleur: Encre.gris)),
+            ]),
+          ]),
+          const SizedBox(height: 24),
+          _reglage(context, 'Favoris',
+              () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const Favoris()))),
+          _reglage(context, 'Notifications',
+              () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const Notifications()))),
+          _reglage(context, 'Mes téléchargements',
+              () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MesApplis()))),
+          _reglage(context, 'Secteur et préférences',
+              () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const Secteur()))),
+          _reglage(context, 'Apparence', _apparence, valeur: _libelleMode),
+          const SizedBox(height: 16),
+          Text('Version 1.0.0 · applications vérifiées avant publication.',
+              style: corps(11, couleur: Encre.gris)),
+          const SizedBox(height: 16),
+          TextButton(
+            onPressed: () => session.fermer(),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Text('Se déconnecter',
+                  style: corps(12.5, couleur: Encre.gris)
+                      .copyWith(decoration: TextDecoration.underline)),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _reglage(BuildContext context, String titre, VoidCallback action, {String? valeur}) {
+    final sombre = Theme.of(context).brightness == Brightness.dark;
+    return InkWell(
+      onTap: action,
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 16),
+        decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Encre.trait))),
+        child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+          Text(titre, style: corps(13, couleur: sombre ? Encre.texteSombre : Encre.nuit)),
+          Row(children: [
+            if (valeur != null)
+              Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: Text(valeur, style: corps(11.5, couleur: Encre.gris)),
+              ),
+            Icon(Icons.chevron_right, size: 18, color: Encre.gris),
+          ]),
+        ]),
+      ),
+    );
+  }
+}

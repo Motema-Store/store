@@ -1,0 +1,116 @@
+'use client';
+
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { useEffect, useState } from 'react';
+import { ROLES } from '@/lib/format';
+
+type Compte = { nom: string; role: string; email?: string };
+
+const ICONES: Record<string, React.ReactNode> = {
+  tableau: <><rect x="4" y="4" width="6.5" height="6.5" rx="1" /><rect x="13.5" y="4" width="6.5" height="6.5" rx="1" /><rect x="4" y="13.5" width="6.5" height="6.5" rx="1" /><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1" /></>,
+  file: <><path d="M4 6h16M4 12h16M4 18h10" /></>,
+  editeurs: <><circle cx="9" cy="8.4" r="3.6" /><path d="M2.8 20c1-3.6 3.4-5.2 6.2-5.2s5.2 1.6 6.2 5.2" /><path d="M16 5.4a3.6 3.6 0 0 1 0 7" /></>,
+  catalogue: <><path d="M3.5 12.5V4h8.5L20.5 12.5 12.5 20.5z" /><circle cx="7.6" cy="8" r="1.1" /></>,
+  signalements: <><path d="M6 21V3.8" /><path d="M6 4h11.4l-1.6 4 1.6 4H6" /></>,
+  utilisateurs: <><circle cx="12" cy="8" r="4.2" /><path d="M4.6 21c1.2-4 3.9-6 7.4-6s6.2 2 7.4 6" /></>,
+  journal: <><path d="M6.5 3h7l4.5 4.5V21h-11.5z" /><path d="M13.5 3v4.5H18" /></>,
+  soleil: <><circle cx="12" cy="12" r="4" /><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.2 5.2l1.4 1.4M17.4 17.4l1.4 1.4M18.8 5.2l-1.4 1.4M6.6 17.4l-1.4 1.4" /></>,
+  lune: <path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z" />,
+};
+
+function Icone({ nom }: { nom: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6"
+      strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{ICONES[nom]}</svg>
+  );
+}
+
+const LIENS: Array<[string, string, string]> = [
+  ['/', 'tableau', 'Tableau de bord'],
+  ['/file', 'file', 'File de validation'],
+  ['/editeurs', 'editeurs', 'Éditeurs'],
+  ['/catalogue', 'catalogue', 'Catalogue'],
+  ['/signalements', 'signalements', 'Signalements'],
+  ['/utilisateurs', 'utilisateurs', 'Utilisateurs'],
+  ['/journal', 'journal', 'Journal d’audit'],
+];
+
+export function Coquille({ compte, actif, children }: {
+  compte: Compte; actif: string; children: React.ReactNode;
+}) {
+  const router = useRouter();
+  const [theme, setTheme] = useState<'light' | 'dark'>('light');
+  const [menuOuvert, setMenuOuvert] = useState(false);
+
+  useEffect(() => {
+    setTheme((document.documentElement.dataset.theme as 'light' | 'dark') || 'light');
+  }, []);
+
+  function basculer() {
+    const suivant = theme === 'dark' ? 'light' : 'dark';
+    document.documentElement.dataset.theme = suivant;
+    localStorage.setItem('motema-theme', suivant);
+    setTheme(suivant);
+  }
+
+  async function deconnecter() {
+    await fetch('/api/session', { method: 'DELETE' });
+    router.push('/login');
+    router.refresh();
+  }
+
+  const initiales = compte.nom.split(' ').map((m) => m[0]).slice(0, 2).join('').toUpperCase();
+
+  return (
+    <div className="shell">
+      <button
+        className="menu-bouton"
+        onClick={() => setMenuOuvert((v) => !v)}
+        aria-expanded={menuOuvert}
+        aria-controls="nav-principal"
+      >
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+          strokeWidth="1.7" strokeLinecap="round" aria-hidden="true">
+          <path d="M4 7h16M4 12h16M4 17h16" />
+        </svg>
+        Menu
+      </button>
+      <aside id="nav-principal" className={menuOuvert ? 'side ouvert' : 'side'}>
+        <div className="brand">
+          <span className="glyph">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+              strokeWidth="1.8" strokeLinejoin="round"><path d="M12 20.2 4.9 13a4.6 4.6 0 1 1 7.1-5.8 4.6 4.6 0 1 1 7.1 5.8Z" /></svg>
+          </span>
+          <div><b>Motema</b><span>Administration</span></div>
+        </div>
+        <nav>
+          {LIENS.map(([href, icone, titre]) => (
+            <Link key={href} href={href} className={actif === icone ? 'on' : ''}
+              onClick={() => setMenuOuvert(false)}>
+              <Icone nom={icone} />{titre}
+            </Link>
+          ))}
+        </nav>
+        <div className="foot">
+          <div className="compte">
+            <span className="avatar">{initiales}</span>
+            <div><b>{compte.nom}</b><span>{ROLES[compte.role] ?? compte.role}</span></div>
+          </div>
+          <div className="foot-actions">
+            <button onClick={basculer} aria-label="Changer de thème"
+              style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+                {ICONES[theme === 'dark' ? 'soleil' : 'lune']}
+              </svg>
+              {theme === 'dark' ? 'Clair' : 'Sombre'}
+            </button>
+            <button onClick={deconnecter}>Déconnexion</button>
+          </div>
+        </div>
+      </aside>
+      <main className="main">{children}</main>
+    </div>
+  );
+}

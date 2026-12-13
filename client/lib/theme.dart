@@ -1,0 +1,176 @@
+import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+/// Deux couleurs seulement : le bleu de nuit et le blanc.
+abstract class Encre {
+  static const nuit = Color(0xFF0A1020);
+  static const encre2 = Color(0xFF33405A);
+  static const gris = Color(0xFF616D7B);
+  static const trait = Color(0xFFE4E8F0);
+  // 3,4:1 sur blanc : une bordure de champ doit rester visible (WCAG 1.4.11).
+  static const traitFort = Color(0xFF7D8798);
+  static const fond = Color(0xFFF5F7FA);
+  static const papier = Color(0xFFFFFFFF);
+  static const ok = Color(0xFF116B52);
+  static const attente = Color(0xFF7D540F);
+  static const echec = Color(0xFF9E3023);
+
+  static const nuitSombre = Color(0xFF060B15);
+  static const papierSombre = Color(0xFF0C1424);
+  static const traitSombre = Color(0xFF192334);
+  static const grisSombre = Color(0xFF8593A9);
+  static const texteSombre = Color(0xFFF2F5FA);
+  static const encre2Sombre = Color(0xFFC0CBDD);
+}
+
+ThemeData themeClair() => _base(
+      fond: Encre.fond,
+      papier: Encre.papier,
+      texte: Encre.nuit,
+      texte2: Encre.encre2,
+      gris: Encre.gris,
+      trait: Encre.trait,
+      traitFort: Encre.traitFort,
+    );
+
+ThemeData themeSombre() => _base(
+      fond: Encre.nuitSombre,
+      papier: Encre.papierSombre,
+      texte: Encre.texteSombre,
+      texte2: Encre.encre2Sombre,
+      gris: Encre.grisSombre,
+      trait: Encre.traitSombre,
+      traitFort: const Color(0xFF5B6A82),
+    );
+
+ThemeData _base({
+  required Color fond,
+  required Color papier,
+  required Color texte,
+  required Color texte2,
+  required Color gris,
+  required Color trait,
+  required Color traitFort,
+}) {
+  final base = ThemeData(
+    useMaterial3: true,
+    brightness: texte == Encre.nuit ? Brightness.light : Brightness.dark,
+    scaffoldBackgroundColor: fond,
+    colorScheme: ColorScheme.fromSeed(
+      seedColor: Encre.nuit,
+      brightness: texte == Encre.nuit ? Brightness.light : Brightness.dark,
+      surface: papier,
+    ),
+    fontFamily: 'Archivo',
+  );
+
+  return base.copyWith(
+    textTheme: base.textTheme.apply(
+      bodyColor: texte2,
+      displayColor: texte,
+      fontFamily: 'Archivo',
+    ),
+    appBarTheme: AppBarTheme(
+      backgroundColor: fond,
+      elevation: 0,
+      scrolledUnderElevation: 0,
+      foregroundColor: texte,
+      titleTextStyle: TextStyle(
+        fontFamily: 'Archivo', fontSize: 15, fontWeight: FontWeight.w500, color: texte,
+      ),
+    ),
+    dividerColor: trait,
+    inputDecorationTheme: InputDecorationTheme(
+      filled: true,
+      fillColor: fond,
+      isDense: false,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(10),
+        borderSide: BorderSide(color: traitFort),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(10),
+        borderSide: BorderSide(color: traitFort),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(10),
+        borderSide: BorderSide(color: texte, width: 1.6),
+      ),
+      errorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(10),
+        borderSide: BorderSide(color: Encre.echec),
+      ),
+      focusedErrorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(10),
+        borderSide: BorderSide(color: Encre.echec, width: 1.6),
+      ),
+      hintStyle: TextStyle(color: gris),
+      labelStyle: TextStyle(color: gris),
+      floatingLabelStyle: TextStyle(color: texte),
+    ),
+    textButtonTheme: TextButtonThemeData(
+      style: TextButton.styleFrom(foregroundColor: texte),
+    ),
+  );
+}
+
+// Une seule échelle : 11 / 12 / 14 / 16 / 20 / 26 / 32.
+// Les écrans continuent d'appeler titre(26) ou corps(13.5) ; la valeur est
+// ramenée au palier le plus proche, ce qui empêche les demi-pixels de revenir.
+const List<double> _echelle = [11, 12, 14, 16, 20, 26, 32];
+
+double _palier(double taille) {
+  var meilleur = _echelle.first;
+  for (final v in _echelle) {
+    if ((v - taille).abs() < (meilleur - taille).abs()) meilleur = v;
+  }
+  return meilleur;
+}
+
+TextStyle titre(double taille, {FontWeight poids = FontWeight.w400, Color? couleur}) {
+  final t = _palier(taille);
+  return TextStyle(
+    fontFamily: 'Fraunces',
+    fontSize: t,
+    fontWeight: poids,
+    height: t >= 26 ? 1.08 : 1.2,
+    letterSpacing: t >= 26 ? -0.4 : 0,
+    color: couleur,
+  );
+}
+
+TextStyle corps(double taille, {Color? couleur, FontWeight poids = FontWeight.w400, double h = 1.5}) =>
+    TextStyle(fontFamily: 'Archivo', fontSize: _palier(taille), height: h, color: couleur, fontWeight: poids);
+
+const etichete = TextStyle(
+  fontFamily: 'Archivo', fontSize: 11, letterSpacing: 1.2,
+  fontWeight: FontWeight.w500,
+);
+
+
+/// Mode d'apparence choisi par l'utilisateur : système, clair ou sombre.
+final modeTheme = ValueNotifier<ThemeMode>(ThemeMode.system);
+
+Future<void> chargerModeTheme() async {
+  final prefs = await SharedPreferences.getInstance();
+  switch (prefs.getString('motema.theme')) {
+    case 'clair':
+      modeTheme.value = ThemeMode.light;
+      break;
+    case 'sombre':
+      modeTheme.value = ThemeMode.dark;
+      break;
+    default:
+      modeTheme.value = ThemeMode.system;
+  }
+}
+
+Future<void> definirModeTheme(ThemeMode mode) async {
+  modeTheme.value = mode;
+  final prefs = await SharedPreferences.getInstance();
+  await prefs.setString(
+    'motema.theme',
+    mode == ThemeMode.light ? 'clair' : (mode == ThemeMode.dark ? 'sombre' : 'systeme'),
+  );
+}

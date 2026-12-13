@@ -1,0 +1,32 @@
+# Trois origines, trois certificats. Les noms viennent de l'environnement.
+{$HOTE_APP} {
+	encode zstd gzip
+	root * /srv
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy same-origin
+		Strict-Transport-Security max-age=15552000
+	}
+	# L'API est sur la même origine que le client : aucun CORS.
+	handle /v1/* {
+		reverse_proxy api:3210
+	}
+	handle {
+		try_files {path} /index.html
+		file_server
+	}
+}
+
+{$HOTE_DEV} {
+	encode zstd gzip
+	header X-Content-Type-Options nosniff
+	header Strict-Transport-Security max-age=15552000
+	reverse_proxy dev:3000
+}
+
+{$HOTE_ADMIN} {
+	encode zstd gzip
+	header X-Content-Type-Options nosniff
+	header Strict-Transport-Security max-age=15552000
+	reverse_proxy admin:3000
+}

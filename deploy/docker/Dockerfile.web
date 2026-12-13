@@ -1,0 +1,13 @@
+# Client Flutter compilé, puis servi par Caddy (TLS automatique).
+FROM ghcr.io/cirruslabs/flutter:stable AS build
+WORKDIR /app
+COPY client/pubspec.yaml ./
+RUN flutter pub get
+COPY client/ ./
+ARG API_URL
+RUN flutter build web --dart-define=API_URL=${API_URL} --dart-define=SEMANTIQUE_WEB=true
+
+FROM caddy:2-alpine
+COPY --from=build /app/build/web /srv
+COPY deploy/docker/Caddyfile /etc/caddy/Caddyfile
+EXPOSE 80 443

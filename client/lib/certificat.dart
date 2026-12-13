@@ -1,0 +1,37 @@
+/// Certificat du serveur Motema, épinglé dans l'application.
+///
+/// Le certificat public est auto-signé tant qu'aucun domaine n'existe :
+/// l'application le déclare comme autorité de confiance, ce qui chiffre le
+/// trafic sans dépendre des autorités publiques. À remplacer par le certificat
+/// du domaine dès qu'il existe (voir deploy/docker).
+const certificatMotema = r"""
+-----BEGIN CERTIFICATE-----
+MIIE9jCCA16gAwIBAgIUKBctWLTMLGzzcLlh6LFhvHWTgYQwDQYJKoZIhvcNAQEL
+BQAwaTELMAkGA1UEBhMCQ0QxETAPBgNVBAgMCEtpbnNoYXNhMREwDwYDVQQHDAhL
+aW5zaGFzYTEcMBoGA1UECgwTTW90ZW1hIFRlY2hub2xvZ2llczEWMBQGA1UEAwwN
+MTYyLjM1LjUzLjIzMTAeFw0yNjEyMTMwODU4MThaFw0yODAxMTQwODU4MThaMGkx
+CzAJBgNVBAYTAkNEMREwDwYDVQQIDAhLaW5zaGFzYTERMA8GA1UEBwwIS2luc2hh
+c2ExHDAaBgNVBAoME01vdGVtYSBUZWNobm9sb2dpZXMxFjAUBgNVBAMMDTE2Mi4z
+NS41My4yMzEwggGiMA0GCSqGSIb3DQEBAQUAA4IBjwAwggGKAoIBgQDNdiC27C17
+u0bP03tzj/ZJwhcC+7chwAsaCuBa3ty6ezaMGZlFlwUdqNeA+HeiyTyMBTyBmjWX
+9jP78IqREw+7+/Sba28bbSCY+eGnq2IhURP/Vkut1ZoIzzzeg1Ysetagi1twGXcN
+Xi9i1NahNzfXVKd56LKIVphJfEVUhSh5kXmS+zeLi7BlJfqvU5SS8fsV+s4s6zqp
+cdMB8VyS7sKp27ppgZcq7vyMNyebcHYyt736ar6MHMniah7u7KaFTi/2iAqZEoh/
+ltdpc9E4K9BZtyylCvl+MPRDNz+2InHC/uY5s0T3LMEr8TDhFld3qQfHsV3iqMp6
+lsfDpgf29FhgLU1kkEQ9TwLP4w08AsJjnva16zCWSKgLCckBRcnHyups5XixeHIq
+Q9LnLsV51KmzPHZttP1OaFixAb6QFXgxFzgWGhnu2KeY6Y0wORZrJ62I2DBFz3xK
+aE9W0T4/8DlvJmUMfxzOnwiWnJn6MGfUT81wzAAkA3HI1wY6TGJC1dcCAwEAAaOB
+lTCBkjAdBgNVHQ4EFgQUGVrP0lvWh4+R3wByKVJA0waz16AwHwYDVR0jBBgwFoAU
+GVrP0lvWh4+R3wByKVJA0waz16AwDwYDVR0TAQH/BAUwAwEB/zAdBgNVHREEFjAU
+hwSiIzXnggxtb3RlbWEubG9jYWwwCwYDVR0PBAQDAgWgMBMGA1UdJQQMMAoGCCsG
+AQUFBwMBMA0GCSqGSIb3DQEBCwUAA4IBgQA8nSqdisiEKRYtVB0PMZ/Na4eG1MKi
+4+izXO0O5sbriJY2UsiadpMKSQKj4L/Cf6sYmyKgqIWNAnVWB35a1AJEjBROCLDG
+8LLRFX41Q/Anl12FBAx83ULaxCkyhIvPrZgfQNUFs6gmQVAUgdl4BiqE7/fLLT7A
+ypO/HL02bYnCJ9Sg74Q27wmX3/mSZvR/3XSwnKhO+9I88JldGnqKu4rbggyzWEPi
+EGEbBUukE50IX1B8ilV1qdXicpoRxvwI/wTeNMwWIaYETLjO0ZnUc1dZyOfKTi9p
+AszgkuDLpETaWkHNadTsZUqYzTkvnghSsXu+QkuYvDyYOOZWdsiHncRry1MoMK3l
+h6q+QIcuHYbQAckZ2KRZ+KBETptAaoBhQMQf7qgO2tohcJXr0uEmeZN+bYtV0OWt
+GkBBAowayO11sWDEWyu5wAg5tjEugyckPHPk5+PiKykEHi3jm4N5MgnGrUOehRV5
+ABmgdd4DUiHOP2gecYZjRVSDk2uEqiX+UBY=
+-----END CERTIFICATE-----
+""";

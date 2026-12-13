@@ -1,0 +1,105 @@
+# Plateforme Motema Store — déploiement complet.
+#
+# Trois noms d'hôte, un seul certificat automatique par nom :
+#   app.example.cd    client Flutter + API sous /v1
+#   dev.example.cd    console développeur
+#   admin.example.cd  console d'administration
+#
+# Caddy obtient et renouvelle les certificats Let's Encrypt seul, à condition
+# que les ports 80 et 443 soient joignables et que les trois noms pointent ici.
+
+services:
+  base:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-motema}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?definir POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-motema_store}
+    volumes:
+      - base:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-motema} -d ${POSTGRES_DB:-motema_store}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks: [interne]
+
+  api:
+    build:
+      context: ../../backend
+      dockerfile: ../deploy/docker/Dockerfile.api
+    restart: unless-stopped
+    depends_on:
+      base:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: "3210"
+      DATABASE_URL: postgres://${POSTGRES_USER:-motema}:${POSTGRES_PASSWORD}@base:5432/${POSTGRES_DB:-motema_store}
+      JWT_SECRET: ${JWT_SECRET:?definir JWT_SECRET}
+      OTP_SECRET: ${OTP_SECRET:?definir OTP_SECRET}
+      INTERNAL_SECRET: ${INTERNAL_SECRET:?definir INTERNAL_SECRET}
+      STORAGE_SECRET: ${STORAGE_SECRET:?definir STORAGE_SECRET}
+      STORAGE_DIR: /data/storage
+      PUBLIC_BASE_URL: https://${HOTE_APP:-app.example.cd}
+      SMS_PROVIDER: ${SMS_PROVIDER:-log}
+      SMS_API_KEY: ${SMS_API_KEY:-}
+      SMS_SENDER: ${SMS_SENDER:-MOTEMA}
+      SMS_SEND_PATH: ${SMS_SEND_PATH:-/api/v1/messages}
+      PUBLICATION_SCHEDULER: "on"
+      RATE_LIMIT: "on"
+    volumes:
+      - storage:/data/storage
+    networks: [interne]
+
+  dev:
+    build:
+      context: ../../console-dev
+      dockerfile: ../deploy/docker/Dockerfile.console
+    restart: unless-stopped
+    depends_on: [api]
+    environment:
+      NODE_ENV: production
+      MOTEMA_API: http://api:3210/v1
+    networks: [interne]
+
+  admin:
+    build:
+      context: ../../console-admin
+      dockerfile: ../deploy/docker/Dockerfile.console
+    restart: unless-stopped
+    depends_on: [api]
+    environment:
+      NODE_ENV: production
+      MOTEMA_API: http://api:3210/v1
+    networks: [interne]
+
+  web:
+    build:
+      context: ../..
+      dockerfile: deploy/docker/Dockerfile.web
+      args:
+        API_URL: https://${HOTE_APP:-app.example.cd}/v1
+    restart: unless-stopped
+    depends_on: [api, dev, admin]
+    environment:
+      HOTE_APP: ${HOTE_APP:-app.example.cd}
+      HOTE_DEV: ${HOTE_DEV:-dev.example.cd}
+      HOTE_ADMIN: ${HOTE_ADMIN:-admin.example.cd}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - caddy:/data
+      - caddy_config:/config
+    networks: [interne]
+
+volumes:
+  base:
+  storage:
+  caddy:
+  caddy_config:
+
+networks:
+  interne:

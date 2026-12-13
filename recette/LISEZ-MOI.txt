@@ -1,0 +1,82 @@
+PLAN DE RECETTE — MOT-REC-001
+Motema Store · décembre 2026
+
+
+CE QUE CONTIENT CE DOSSIER
+--------------------------
+
+  01  MOT-REC-001_Plan_de_recette.pdf / .docx  — 11 pages
+      Le document à lire : objet, environnements, comptes, conventions,
+      les 106 cas classés par module, la fiche d'anomalie, les critères
+      d'entrée et de sortie.
+
+  02  cas-de-test.xlsx  — 106 cas, deux feuilles
+      « Cas de test » : une ligne par cas, filtres actifs, colonnes de
+      suivi vides (statut, anomalie, testeur, date).
+      « Lecture » : rappel du vocabulaire et répartition par module.
+
+  03  cas-de-test.csv  — les mêmes données, séparateur « ; », UTF-8 avec BOM.
+      Pour un outil qui n'ouvre pas les classeurs.
+
+
+RÉPARTITION
+-----------
+
+  Application ................ 28 cas  (dont 12 P1)
+  Console développeur ........ 20 cas  (dont 13 P1)
+  Administration ............. 24 cas  (dont 14 P1)
+  API ........................ 16 cas  (dont 11 P1)
+  Atelier ....................  8 cas  (dont  4 P1)
+  Sécurité ...................  6 cas  (dont  3 P1)
+  Installation Android .......  4 cas  (dont  3 P1, bloqués)
+
+  Total 106 cas, dont 60 bloquants pour la mise en service.
+
+
+COMMENT ON S'EN SERT
+--------------------
+
+1. Ouvrir le classeur, filtrer sur « À jouer ».
+2. Jouer les P1 d'abord, module par module.
+3. En cas d'écart, ouvrir une anomalie (section 6 du document) et
+   renseigner son identifiant dans la colonne « Anomalie ».
+4. Un cas bloqué se justifie en une ligne ; un cas non applicable se
+   motive. Aucun cas ne se saute en silence.
+5. Les cas API se jouent avec un outil HTTP ; les cas « Revue » se font
+   sur le code ou la base, pas dans l'interface.
+
+
+CE QU'IL FAUT SAVOIR AVANT DE JOUER
+------------------------------------
+
+  - Les cas décrivent le comportement ACTUEL, pas le comportement visé.
+    Là où la plateforme n'a pas encore d'antivirus, de vérification
+    cryptographique de signature, de découpage AAB ou d'envoi push, le
+    cas attend un avertissement explicite — pas la fonction absente.
+  - Les quatre cas d'installation Android (TC-INS) sont bloqués : aucun
+    APK n'est encore produit. Ils sont livrés pour que la recette les
+    reprenne le jour où le build existera.
+  - Les numéros de téléphone de recette doivent changer à chaque
+    exécution : l'API limite à dix envois par jour et par numéro, et à
+    un envoi toutes les soixante secondes.
+  - « Télécharger et vérifier » (TC-APP-019) n'aboutit pas dans le
+    pilotage automatique ; à jouer à la main, sur appareil ou navigateur.
+
+
+CE QUI N'EST PAS COUVERT
+------------------------
+
+  - La charge : 5 000 téléchargements par jour, 200 soumissions en file.
+    Cela demande un banc et un jeu de données à l'échelle.
+  - L'accessibilité au lecteur d'écran (à planifier avec une personne
+    utilisatrice).
+  - La distribution de Motema Store lui-même (Google Play, site
+    officiel) : les deux éditions ne sont pas encore construites.
+  - La restauration de sauvegarde et la reprise après sinistre.
+
+
+REPRODUIRE LE DOCUMENT
+----------------------
+
+  ~/opt/docs/.venv/bin/python build_recette.py
+  soffice --headless --convert-to pdf out/MOT-REC-001_Plan_de_recette.docx --outdir out

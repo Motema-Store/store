@@ -1,0 +1,353 @@
+import 'package:flutter/material.dart';
+import '../api.dart';
+import '../main.dart';
+import '../theme.dart';
+import '../adaptive.dart';
+import '../widgets/marque.dart';
+import '../widgets/image_api.dart';
+import '../widgets/carrousel_promos.dart';
+import 'recherche.dart';
+import 'connexion.dart';
+import 'fiche.dart';
+import 'profil.dart';
+import 'mes_applis.dart';
+import 'notifications.dart';
+
+class Accueil extends StatefulWidget {
+  const Accueil({super.key});
+  @override
+  State<Accueil> createState() => _AccueilState();
+}
+
+class _AccueilState extends State<Accueil> {
+  List<Map<String, dynamic>>? _sections;
+  List<Map<String, dynamic>> _promotions = [];
+  List<Map<String, dynamic>> _recommandes = [];
+  String? _erreur;
+
+  @override
+  void initState() {
+    super.initState();
+    // Après la première image : dependOnInheritedWidget est interdit avant.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _charger();
+    });
+  }
+
+  Future<void> _charger() async {
+    try {
+      final session = SessionScope.of(context);
+      final s = await session.api.accueil();
+      setState(() {
+        _sections = (s['sections'] as List).cast<Map<String, dynamic>>();
+        _promotions = ((s['promotions'] as List?) ?? []).cast<Map<String, dynamic>>();
+        _erreur = null;
+      });
+      if (session.connecte) _chargerRecommandations(session.api);
+    } on ApiException catch (e) {
+      setState(() => _erreur = 'Catalogue indisponible : ${e.message}');
+    } catch (_) {
+      setState(() => _erreur =
+          'Catalogue indisponible. Vérifiez votre connexion, puis réessayez.');
+    }
+  }
+
+  Future<void> _chargerRecommandations(Api api) async {
+    try {
+      final favoris = await api.favoris();
+      if (favoris.isEmpty) return;
+      final rubrique = favoris.first['rubrique'] as String?;
+      if (rubrique == null) return;
+      final apps = await api.applications(rubrique: rubrique);
+      final ids = favoris.map((f) => f['id']).toSet();
+      final liste = apps.where((a) => !ids.contains(a['id'])).take(6).toList();
+      if (mounted) setState(() => _recommandes = liste);
+    } catch (_) {
+      // Les recommandations sont un confort : jamais bloquantes.
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final sombre = Theme.of(context).brightness == Brightness.dark;
+    final texte = sombre ? Encre.texteSombre : Encre.nuit;
+    final session = SessionScope.of(context);
+    final nom = (session.utilisateur?['nom'] as String?)?.split(' ').first;
+    final heure = DateTime.now().hour;
+    final moment = heure < 12 ? 'Bonjour' : (heure < 18 ? 'Bon après-midi' : 'Bonsoir');
+
+    void connexion() {
+      Navigator.of(context).push(
+          MaterialPageRoute(builder: (_) => const Connexion()));
+    }
+
+    void aller(int i) {
+      if (i == 2 || i == 3) {
+        if (!session.connecte) { connexion(); return; }
+      }
+      if (i == 1) {
+        Navigator.of(context).push(MaterialPageRoute(builder: (_) => const Recherche()));
+      } else if (i == 2) {
+        Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MesApplis()));
+      } else if (i == 3) {
+        Navigator.of(context).push(MaterialPageRoute(builder: (_) => const Profil()));
+      }
+    }
+
+    return LayoutBuilder(builder: (context, contraintes) {
+      final rail = contraintes.maxWidth >= Paliers.compact;
+      final etendu = contraintes.maxWidth >= 1100;
+      final largeurCarte = contraintes.maxWidth >= Paliers.expanded
+          ? 148.0
+          : contraintes.maxWidth >= Paliers.medium
+              ? 136.0
+              : 124.0;
+
+      final contenu = RefreshIndicator(
+        onRefresh: _charger,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(24, 8, 0, 24),
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(right: 24),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(moment.toUpperCase(), style: etichete.copyWith(color: Encre.gris)),
+                      const SizedBox(height: 4),
+                      Text(nom == null ? moment : '$moment, $nom',
+                          style: titre(26, couleur: texte)),
+                    ]),
+                  ),
+                  if (session.connecte)
+                    IconButton(
+                      tooltip: 'Notifications',
+                      icon: const Icon(Icons.notifications_none, size: 22),
+                      onPressed: () => Navigator.of(context).push(
+                          MaterialPageRoute(builder: (_) => const Notifications())),
+                    )
+                  else
+                    TextButton(
+                      onPressed: connexion,
+                      child: Text('Se connecter',
+                          style: corps(12, poids: FontWeight.w500, couleur: texte)),
+                    ),
+                  const SizedBox(width: 4),
+                  const Marque('motema', taille: 34, rayon: 17),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+            Padding(
+              padding: const EdgeInsets.only(right: 24),
+              child: GestureDetector(
+                onTap: () => Navigator.of(context)
+                    .push(MaterialPageRoute(builder: (_) => const Recherche())),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  decoration: BoxDecoration(
+                    color: sombre ? Encre.papierSombre : Colors.white,
+                    border: Border.all(color: Encre.trait),
+                    borderRadius: BorderRadius.circular(11),
+                  ),
+                  child: Row(children: [
+                    Icon(Icons.search, size: 18, color: Encre.gris),
+                    const SizedBox(width: 8),
+                    Text('Rechercher une application, un jeu',
+                        style: corps(12.5, couleur: Encre.gris)),
+                  ]),
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            if (_promotions.isNotEmpty) ...[
+              CarrouselPromos(api: session.api, promotions: _promotions),
+              const SizedBox(height: 18),
+            ],
+            if (_erreur != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 40, right: 24),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(_erreur!, style: corps(12.5, couleur: Encre.echec)),
+                  const SizedBox(height: 8),
+                  TextButton(
+                    onPressed: () => _charger(),
+                    style: TextButton.styleFrom(padding: EdgeInsets.zero),
+                    child: Text('Réessayer', style: corps(12.5, poids: FontWeight.w500)),
+                  ),
+                ]),
+              )
+            else if (_sections == null)
+              const Padding(
+                padding: EdgeInsets.only(top: 60),
+                child: Center(child: CircularProgressIndicator()),
+              )
+            else ...[
+              if (_recommandes.isNotEmpty) ...[
+                Padding(
+                  padding: const EdgeInsets.only(top: 24, bottom: 8, right: 24),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text('Recommandé pour vous', style: titre(20, couleur: texte)),
+                      Text('D’après vos favoris', style: corps(11, couleur: Encre.gris)),
+                    ],
+                  ),
+                ),
+                SizedBox(
+                  height: 140,
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.only(right: 24),
+                    itemCount: _recommandes.length,
+                    separatorBuilder: (_, __) => const SizedBox(width: 16),
+                    itemBuilder: (context, i) =>
+                        _Carte(app: _recommandes[i], largeur: largeurCarte),
+                  ),
+                ),
+              ],
+              ..._sections!.expand((section) => [
+                    Padding(
+                      padding: const EdgeInsets.only(top: 24, bottom: 8, right: 24),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(section['titre'] as String, style: titre(20, couleur: texte)),
+                          if (section['explication'] != null)
+                            Text(section['explication'] as String,
+                                style: corps(11, couleur: Encre.gris)),
+                        ],
+                      ),
+                    ),
+                    SizedBox(
+                      height: 140,
+                      child: ListView.separated(
+                        scrollDirection: Axis.horizontal,
+                        padding: const EdgeInsets.only(right: 24),
+                        itemCount: (section['elements'] as List).length,
+                        separatorBuilder: (_, __) => const SizedBox(width: 16),
+                        itemBuilder: (context, i) {
+                          final a = (section['elements'] as List)[i] as Map<String, dynamic>;
+                          return _Carte(app: a, largeur: largeurCarte);
+                        },
+                      ),
+                    ),
+                  ]),
+            ],
+          ],
+        ),
+      );
+
+      final centre = Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1200),
+          child: contenu,
+        ),
+      );
+
+      if (!rail) {
+        return Scaffold(
+          bottomNavigationBar: NavigationBar(
+            backgroundColor: sombre ? Encre.papierSombre : Colors.white,
+            indicatorColor: sombre ? const Color(0xFF1B2940) : Encre.fond,
+            selectedIndex: 0,
+            onDestinationSelected: aller,
+            destinations: const [
+              NavigationDestination(icon: Icon(Icons.home_outlined), label: 'Accueil'),
+              NavigationDestination(icon: Icon(Icons.search), label: 'Recherche'),
+              NavigationDestination(icon: Icon(Icons.download_outlined), label: 'À moi'),
+              NavigationDestination(icon: Icon(Icons.person_outline), label: 'Profil'),
+            ],
+          ),
+          body: SafeArea(child: centre),
+        );
+      }
+
+      return Scaffold(
+        body: SafeArea(
+          child: Row(children: [
+            NavigationRail(
+              backgroundColor: sombre ? Encre.papierSombre : Colors.white,
+              indicatorColor: sombre ? const Color(0xFF1B2940) : Encre.fond,
+              selectedIndex: 0,
+              extended: etendu,
+              labelType: etendu ? NavigationRailLabelType.none : NavigationRailLabelType.all,
+              minExtendedWidth: 184,
+              onDestinationSelected: aller,
+              leading: const Padding(
+                padding: EdgeInsets.only(top: 8, bottom: 16),
+                child: Marque('motema', taille: 34, rayon: 17),
+              ),
+              destinations: const [
+                NavigationRailDestination(icon: Icon(Icons.home_outlined), label: Text('Accueil')),
+                NavigationRailDestination(icon: Icon(Icons.search), label: Text('Recherche')),
+                NavigationRailDestination(icon: Icon(Icons.download_outlined), label: Text('À moi')),
+                NavigationRailDestination(icon: Icon(Icons.person_outline), label: Text('Profil')),
+              ],
+            ),
+            VerticalDivider(width: 1, color: Encre.trait),
+            Expanded(child: centre),
+          ]),
+        ),
+      );
+    });
+  }
+}
+
+class _Carte extends StatelessWidget {
+  const _Carte({required this.app, this.largeur = 124});
+  final Map<String, dynamic> app;
+  final double largeur;
+
+  @override
+  Widget build(BuildContext context) {
+    final sombre = Theme.of(context).brightness == Brightness.dark;
+    return GestureDetector(
+      onTap: () => Navigator.of(context).push(MaterialPageRoute(
+        builder: (_) => Fiche(slug: app['slug'] as String),
+      )),
+      child: SizedBox(
+        width: largeur,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          LogoApp(
+            api: SessionScope.of(context).api,
+            nom: app['nom'] as String,
+            url: app['iconeUrl'] as String?,
+            taille: 72,
+            rayon: 16,
+          ),
+          const SizedBox(height: 8),
+          Row(mainAxisSize: MainAxisSize.min, children: [
+            Flexible(
+              child: Text(app['nom'] as String,
+                  maxLines: 1, overflow: TextOverflow.ellipsis,
+                  style: corps(12, poids: FontWeight.w500,
+                      couleur: sombre ? Encre.texteSombre : Encre.nuit)),
+            ),
+            if ((app['editeur'] as Map?)?['verifie'] == true) ...[
+              const SizedBox(width: 4),
+              Icon(Icons.verified, size: 13,
+                  color: sombre ? const Color(0xFF93AEF5) : const Color(0xFF17368F)),
+            ],
+          ]),
+          Row(children: [
+            if (((app['note'] as num?) ?? 0) > 0) ...[
+              const Icon(Icons.favorite, size: 11, color: Color(0xFFB83A3A)),
+              const SizedBox(width: 3),
+              Text((app['note'] as num).toStringAsFixed(1).replaceAll('.', ','),
+                  style: corps(10.5, poids: FontWeight.w600, couleur: Encre.gris)),
+              const SizedBox(width: 8),
+            ],
+            Flexible(
+              child: Text(
+                  (app['categorie'] as Map?)?['libelle'] as String? ?? '',
+                  maxLines: 1, overflow: TextOverflow.ellipsis,
+                  style: corps(10.5, couleur: Encre.gris)),
+            ),
+          ]),
+        ]),
+      ),
+    );
+  }
+}

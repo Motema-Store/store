@@ -1,0 +1,97 @@
+import { Injectable } from '@nestjs/common';
+import { z } from 'zod';
+import { one, query } from '../db/pool';
+import { ApiError, introuvable, validation } from '../common/errors';
+import { parse } from '../common/zod';
+
+type Ligne = {
+  id: string; parent_id: string | null; note: number | null; texte: string | null;
+  cree_le: Date; auteur: string;
+};
+
+@Injectable()
+export class AvisService {
+  private noeud(r: Ligne) {
+    return {
+      id: r.id,
+      parentId: r.parent_id,
+      auteur: r.auteur,
+      note: r.note === null ? null : Number(r.note),
+      texte: r.texte,
+      creeLe: r.cree_le,
+      reponses: [] as any[],
+    };
+  }
+
+  async lister(appId: string) {
+    const app = await one(`select id from application where id = $1 and statut = 'PUBLIEE'`, [appId]);
+    if (!app) throw introuvable('Cette application');
+    const rows = await query<Ligne>(
+      `select av.id, av.parent_id, av.note, av.texte, av.cree_le,
+              coalesce(nullif(u.nom, ''), 'Utilisateur Motema') as auteur
+       from avis av join utilisateur u on u.id = av.utilisateur_id
+       where av.application_id = $1 and not av.masque
+       order by av.cree_le asc`,
+      [appId],
+    );
+    const parId = new Map<string, any>();
+    for (const r of rows) parId.set(r.id, this.noeud(r));
+    const racines: any[] = [];
+    for (const r of rows) {
+      const n = parId.get(r.id);
+      if (r.parent_id && parId.has(r.parent_id)) {
+        parId.get(r.parent_id).reponses.push(n);
+      } else {
+        racines.push(n);
+      }
+    }
+    racines.sort((a, b) => new Date(b.creeLe).getTime() - new Date(a.creeLe).getTime());
+    const avecNote = racines.filter((r) => r.note !== null);
+    const note = avecNote.length
+      ? Math.round((avecNote.reduce((s, r) => s + r.note, 0) / avecNote.length) * 10) / 10
+      : 0;
+    return { note, nombre: racines.length, avis: racines };
+  }
+
+  async creer(utilisateurId: string, appId: string, brut: unknown) {
+    const d = parse(
+      z.object({
+        note: z.number().int().min(1).max(5).optional(),
+        texte: z.string().trim().max(2000).optional(),
+        parentId: z.string().uuid().optional(),
+      }),
+      brut,
+    );
+    const app = await one(`select id from application where id = $1 and statut = 'PUBLIEE'`, [appId]);
+    if (!app) throw introuvable('Cette application');
+
+    if (d.parentId) {
+      const parent = await one(
+        `select id from avis where id = $1 and application_id = $2 and not masque`,
+        [d.parentId, appId],
+      );
+      if (!parent) throw introuvable('Ce commentaire');
+      if (!d.texte) throw validation({ texte: 'La réponse ne peut pas être vide.' });
+    } else if (!d.note) {
+      throw validation({ note: 'Choisissez une note de 1 à 5 cœurs.' });
+    }
+
+    try {
+      const r = await one<Ligne>(
+        `insert into avis (application_id, utilisateur_id, parent_id, note, texte)
+         values ($1, $2, $3, $4, $5)
+         returning id, parent_id, note, texte, cree_le,
+           (select coalesce(nullif(nom, ''), 'Utilisateur Motema') from utilisateur where id = $2) as auteur`,
+        [appId, utilisateurId, d.parentId ?? null, d.parentId ? null : d.note ?? null,
+         d.texte && d.texte.length ? d.texte : null],
+      );
+      return this.noeud(r!);
+    } catch (e: any) {
+      if (e?.code === '23505') {
+        throw new ApiError(409, 'DEJA_NOTE', 'Vous avez déjà noté cette application',
+          'Une seule note par application ; vous pouvez modifier votre avis plus tard.');
+      }
+      throw e;
+    }
+  }
+}

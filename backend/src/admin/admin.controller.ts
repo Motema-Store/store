@@ -1,0 +1,111 @@
+import { Body, Controller, Get, HttpCode, Param, Post, Put, Query, Req, UseGuards } from '@nestjs/common';
+import type { Request } from 'express';
+import { ConsoleGuard, Roles } from '../console/console.guard';
+import { AdminService } from './admin.service';
+
+@Controller('admin')
+@UseGuards(ConsoleGuard)
+export class AdminController {
+  constructor(private readonly admin: AdminService) {}
+
+  @Get('users')
+  @Roles('SUPER_ADMIN', 'ADMIN')
+  utilisateurs(@Query('q') q?: string, @Query('statut') statut?: string) {
+    return this.admin.utilisateurs(q, statut);
+  }
+
+  @Post('users/:userId/suspend')
+  @HttpCode(204)
+  @Roles('SUPER_ADMIN', 'ADMIN')
+  suspendreUtilisateur(@Req() req: Request, @Param('userId') id: string, @Body() body: unknown) {
+    return this.admin.suspendreUtilisateur(id, body, (req as any).compte);
+  }
+
+  @Get('publishers')
+  @Roles('SUPER_ADMIN', 'ADMIN')
+  editeurs(@Query('statut') statut?: string) {
+    return this.admin.editeurs(statut);
+  }
+
+  @Post('publishers/:publisherId/verify')
+  @HttpCode(204)
+  @Roles('SUPER_ADMIN', 'ADMIN')
+  verifier(@Req() req: Request, @Param('publisherId') id: string, @Body() body: unknown) {
+    return this.admin.verifierEditeur(id, body, (req as any).compte);
+  }
+
+  @Get('submissions')
+  @Roles('SUPER_ADMIN', 'ADMIN', 'RESP_VALIDATION', 'TESTEUR')
+  soumissions(@Query('statut') statut?: string, @Query('affecteA') affecteA?: string) {
+    return this.admin.soumissions(statut, affecteA);
+  }
+
+  @Get('submissions/:submissionId')
+  @Roles('SUPER_ADMIN', 'ADMIN', 'RESP_VALIDATION', 'TESTEUR')
+  detail(@Param('submissionId') id: string) {
+    return this.admin.detailSoumission(id);
+  }
+
+  @Get('team')
+  @Roles('SUPER_ADMIN', 'ADMIN', 'RESP_VALIDATION')
+  equipe() {
+    return this.admin.equipe();
+  }
+
+  @Put('submissions/:submissionId/assign')
+  @HttpCode(204)
+  @Roles('SUPER_ADMIN', 'ADMIN', 'RESP_VALIDATION')
+  affecter(@Req() req: Request, @Param('submissionId') id: string, @Body() body: unknown) {
+    return this.admin.affecter(id, body, (req as any).compte);
+  }
+
+  @Post('submissions/:submissionId/decision')
+  @Roles('SUPER_ADMIN', 'ADMIN', 'RESP_VALIDATION')
+  decider(@Req() req: Request, @Param('submissionId') id: string, @Body() body: unknown) {
+    return this.admin.decider(id, body, (req as any).compte);
+  }
+
+  @Get('catalog')
+  @Roles('SUPER_ADMIN', 'ADMIN', 'CATALOGUE')
+  catalogue(@Query('type') type?: string) {
+    return this.admin.catalogue(type);
+  }
+
+  @Post('catalog')
+  @Roles('SUPER_ADMIN', 'ADMIN', 'CATALOGUE')
+  creerNoeud(@Req() req: Request, @Body() body: unknown) {
+    return this.admin.creerNoeud(body, (req as any).compte);
+  }
+
+  @Get('reports')
+  @Roles('SUPER_ADMIN', 'ADMIN', 'MODERATEUR')
+  signalements(@Query('statut') statut?: string) {
+    return this.admin.signalements(statut);
+  }
+
+  @Post('reports/:reportId/resolve')
+  @HttpCode(204)
+  @Roles('SUPER_ADMIN', 'ADMIN', 'MODERATEUR')
+  traiterSignalement(@Req() req: Request, @Param('reportId') id: string, @Body() body: unknown) {
+    return this.admin.traiterSignalement(id, body, (req as any).compte);
+  }
+
+  @Post('apps/:appId/suspend')
+  @HttpCode(204)
+  @Roles('SUPER_ADMIN', 'ADMIN', 'MODERATEUR')
+  suspendreApp(@Req() req: Request, @Param('appId') id: string, @Body() body: unknown) {
+    return this.admin.suspendreApp(id, body, (req as any).compte);
+  }
+
+  @Get('stats')
+  @Roles('SUPER_ADMIN', 'ADMIN', 'ANALYSTE')
+  stats(@Query('periode') periode?: string) {
+    return this.admin.stats(periode);
+  }
+
+  @Get('audit')
+  @Roles('SUPER_ADMIN', 'ADMIN', 'ANALYSTE')
+  audit(@Query('limit') limit?: string) {
+    return this.admin.audit(Number(limit) || 50);
+  }
+}

@@ -1,0 +1,17 @@
+node_modules
+.next
+.git
+*.log
+storage
+.env
+.env.local
+test/captures
+captures
+
+!assets-public
+!assets-public/captures
+!assets-public/logos
+!assets-public/bannieres
+!assets-public/videos
+
+!assets-public/captures/**

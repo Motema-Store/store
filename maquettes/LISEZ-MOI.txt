@@ -1,0 +1,102 @@
+MOTEMA STORE — MAQUETTES v2
+Motema Technologies · décembre 2026
+
+
+COMMENT OUVRIR
+--------------
+
+Double-cliquer sur index.html. Il s'ouvre dans le navigateur, sans serveur et
+sans connexion : les polices (Fraunces et Archivo) sont embarquées dans le
+fichier, comme les styles, les icônes et les données.
+
+Quatre onglets en haut : Application · États · Console développeur · Console
+d'administration.
+
+Le bouton en haut à droite bascule clair / sombre. Il suit le réglage du système
+à la première ouverture, puis retient votre choix. Cliquer sur un écran
+l'agrandit ; Échap referme.
+
+
+CE QUE CONTIENT CHAQUE PLANCHE
+------------------------------
+
+APPLICATION — 12 écrans, 390 × 868
+  1. Inscription par téléphone       7. Fiche application
+  2. Code de vérification            8. Téléchargements
+  3. Profil · secteur                9. Mes applications
+  4. Accueil                        10. Favoris
+  5. Catalogue Jeux                 11. Notifications
+  6. Recherche                      12. Profil
+
+ÉTATS — 12 écrans mobiles et 3 écrans de console
+  chargement · recherche en cours · téléchargement · pause · vérification de
+  l'empreinte · échec · hors connexion · aucun résultat · installation réussie ·
+  appareil incompatible · application suspendue · attente du Wi-Fi
+  console : table en chargement · file vide · erreur de service
+
+CONSOLE DÉVELOPPEUR — 5 écrans, 1180 px
+  1. Tableau de bord, avec l'action attendue en tête
+  2. Création d'application
+  3. Soumission, étape fichiers (contrôles automatiques)
+  4. Soumission, récapitulatif et déclaration de droits
+  5. Suivi d'une soumission (frise et observations)
+
+CONSOLE D'ADMINISTRATION — 7 écrans, 1180 px
+  1. Tableau de bord et plus anciennes en file
+  2. File de validation
+  3. Fiche de décision (contrôles et motif)
+  4. Vérification des éditeurs
+  5. Catalogue et sélections éditoriales
+  6. Signalements
+  7. Journal d'audit
+
+Chaque vignette porte en bas à droite la référence de l'exigence du cahier des
+charges (MOT-CDC-001) qu'elle illustre.
+
+
+LE SYSTÈME VISUEL
+-----------------
+
+Deux couleurs : le bleu de nuit (#0A1020 en clair, #060B15 en sombre) et le
+blanc. Aucun dégradé, aucune ombre colorée, aucun violet.
+
+  - Fraunces pour les titres et les chiffres clés, Archivo pour le texte,
+    monospace pour les versions, empreintes et identifiants.
+  - Les marques d'application sont dessinées : un glyphe différent par
+    application, tous dans le même bleu. C'est le dessin qui distingue, pas la
+    couleur — un catalogue ne doit pas ressembler à un arc-en-ciel.
+  - Une seule couleur d'action : le noir profond en clair, le blanc en sombre.
+  - Les états ont leur vocabulaire : vert pour ce qui est acquis, ambre pour ce
+    qui attend, rouge pour ce qui a échoué, bleu pour ce qui travaille.
+  - Aucun état ne dit seulement « erreur » : chacun dit ce qui s'est passé, ce
+    qui reste acquis, et ce qu'on peut faire ensuite.
+
+
+CE QUI N'EST PAS DANS LA MAQUETTE
+----------------------------------
+
+  - Aucune donnée réelle. Applications (Lipa, EasyStock, Ndaku…), éditeurs,
+    chiffres et dates sont fictifs ; ils servent à juger la mise en page.
+  - Aucune animation de démonstration, hormis les barres indéterminées et le
+    pouls des squelettes, désactivés si le système demande moins de mouvement.
+  - Aucun écran tablette ni iOS : hors périmètre de la version 1.
+  - Aucune maquette du site officiel de téléchargement ni de la page publique
+    d'un éditeur.
+  - Aucun test d'accessibilité automatisé : les contrastes ont été vérifiés sur
+    les principales paires texte/fond, pas au lecteur d'écran.
+
+
+CE QUE CES MAQUETTES FIXENT POUR LE DÉVELOPPEMENT
+--------------------------------------------------
+
+  - Une échelle typographique unique : titres serif, texte sans, identifiants
+    en monospace. Deux familles, pas cinq.
+  - Une seule action principale par écran ; le secondaire reste un contour.
+  - Des statuts à code couleur constant (vert acquis, ambre attente, rouge
+    échec, bleu en cours).
+  - Des consoles non décorées : la densité et les tableaux sont la composition,
+    sans carte KPI géante ni illustration.
+
+Les fichiers de génération sont à la racine du dossier : build_maquettes.py,
+screens.py, ui.py, style.css, et les polices sous fonts/. Relancer
+`python build_maquettes.py` régénère index.html à l'identique.

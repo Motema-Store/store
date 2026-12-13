@@ -1,0 +1,6 @@
+extends:
+  - recommended
+
+rules:
+  # Le serveur local est voulu : il sert au développement et à la recette.
+  no-server-example.com: off

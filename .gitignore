@@ -1,0 +1,35 @@
+# Secrets et clés
+.env
+.env.*
+!.env.example
+deploy/keystore/
+deploy/tls/
+*.jks
+*.keystore
+*.pem
+
+# Dépendances et builds
+node_modules/
+.next/
+dist/
+build/
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.gradle/
+client/android/local.properties
+client/.idea/
+*.iml
+.pnpm-store/
+
+# Données et artefacts
+backend/storage/
+backend/assets-public/uploads/
+backend/assets-public/videos/uploads/
+logs/
+*.log
+*.zip
+
+# Divers
+.DS_Store
+*.tmp
