@@ -7,6 +7,12 @@ Store Android, deux consoles et API — Motema Technologies, décembre 2026.
 - **Console d’administration** : file de validation, décisions motivées, éditeurs, catalogue, signalements, utilisateurs, audit.
 - **API NestJS** : catalogue, OTP, éditeurs, atelier d’analyse, publication, avis, administration, stockage local.
 
+## Accès de recette
+
+- Web sans avertissement de certificat : `http://162.35.53.231:8000/` (le build web utilise `/v1` sur la même origine).
+- HTTPS : `https://162.35.53.231:9443/` avec certificat auto-signé, à accepter une fois par navigateur.
+- Un certificat reconnu exige un nom de domaine et les ports 80/443 ; la configuration Caddy est fournie dans `deploy/docker/`.
+
 ## Démarrer
 
 ```bash
