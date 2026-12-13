@@ -53,8 +53,11 @@ recette/      plan de recette et 106 cas
 
 - Le certificat TLS actuel est auto-signé (adresse IP) ; l’APK épingle ce certificat.
 - Les visuels des applications de démonstration sont générés ; ils ne remplacent pas les captures réelles des éditeurs.
-- Les avis sont publics ; un compte est requis pour noter, commenter et répondre.
-- Les promotions sont pilotées en base (`promotion_rang`, `promotion_jusqu`) ; l’écran d’administration dédié reste à faire.
+- Les avis sont publics ; un compte est requis pour noter, commenter et répondre. Chacun peut modifier ou supprimer son propre avis.
+- La recherche accepte les fautes de frappe (trigrammes PostgreSQL) et les filtres Applications/Jeux.
+- L’administration des promotions est dans `/promotions` (10 rangs maximum).
+- Les promotions sont pilotées depuis la console d’administration, page **Promotions**.
+- L’installation et la désinstallation Android passent par un canal natif ; elles restent à éprouver sur un appareil physique.
 
 ## Dépôt
 

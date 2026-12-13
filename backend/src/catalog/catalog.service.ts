@@ -206,10 +206,26 @@ export class CatalogService {
       if (!['APPLICATION', 'JEU'].includes(f.rubrique)) throw validation({ rubrique: 'APPLICATION ou JEU.' });
       where.push(`a.rubrique = '${f.rubrique === 'JEU' ? 'JEU' : 'APPLICATION'}'`);
     }
-    return this.selection(
+    const exact = await this.selection(
       where, [`%${terme}%`],
       `(a.nom ilike $1) desc, (a.nom = '${terme.replace(/'/g, "''")}') desc, a.maj_le desc, a.id desc`,
       limite, this.decoderCurseur(f.cursor),
+    );
+    if (exact.data.length > 0) return exact;
+
+    // Aucun résultat littéral : on tente les trigrammes (fautes de frappe).
+    const flou = [`a.statut = 'PUBLIEE'`,
+      `(similarity(a.nom, $1) > 0.2 or similarity(coalesce(a.resume, ''), $1) > 0.15
+        or similarity(e.nom_public, $1) > 0.2 or a.nom % $1)`];
+    if (f.rubrique) {
+      if (!['APPLICATION', 'JEU'].includes(f.rubrique)) throw validation({ rubrique: 'APPLICATION ou JEU.' });
+      flou.push(`a.rubrique = '${f.rubrique === 'JEU' ? 'JEU' : 'APPLICATION'}'`);
+    }
+    return this.selection(
+      flou, [terme],
+      `greatest(similarity(a.nom, $1), similarity(coalesce(a.resume, ''), $1),
+                similarity(e.nom_public, $1)) desc, a.maj_le desc`,
+      limite, null,
     );
   }
 

@@ -65,6 +65,18 @@ export class AdminController {
     return this.admin.decider(id, body, (req as any).compte);
   }
 
+  @Get('promotions')
+  @Roles('SUPER_ADMIN', 'ADMIN')
+  promotions() {
+    return this.admin.promotions();
+  }
+
+  @Put('apps/:appId/promotion')
+  @Roles('SUPER_ADMIN', 'ADMIN')
+  promouvoir(@Req() req: Request, @Param('appId') id: string, @Body() body: unknown) {
+    return this.admin.promouvoir(id, body, (req as any).compte);
+  }
+
   @Get('catalog')
   @Roles('SUPER_ADMIN', 'ADMIN', 'CATALOGUE')
   catalogue(@Query('type') type?: string) {

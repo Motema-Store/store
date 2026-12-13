@@ -456,3 +456,16 @@ textarea { resize: vertical; line-height: 1.55; min-height: 96px; }
 .choix-carte.actif { border-color: var(--ink); background: var(--tint); box-shadow: 0 0 0 3px rgba(23,54,143,.10); }
 .choix-carte svg { color: var(--accent); margin-bottom: 4px; }
 @media (max-width: 480px) { .choix-rubrique { grid-template-columns: 1fr; } }
+
+.promo-app {
+  display: grid; grid-template-columns: minmax(180px, 1fr) 120px 210px auto; gap: 14px;
+  align-items: end; padding: 12px 0; border-bottom: 1px solid var(--line);
+}
+.promo-app > div:first-child { display: flex; flex-direction: column; gap: 3px; }
+.promo-app > div:first-child b { font-size: 14px; }
+.promo-app > div:first-child .mono { font-size: 11px; color: var(--muted); }
+.promo-action { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
+@media (max-width: 800px) {
+  .promo-app { grid-template-columns: 1fr 1fr; }
+  .promo-app > div:first-child { grid-column: 1 / -1; }
+}

@@ -75,12 +75,14 @@ class AvisApp extends StatefulWidget {
     required this.appId,
     required this.connecte,
     required this.onConnexion,
+    this.utilisateurId,
   });
 
   final Api api;
   final String appId;
   final bool connecte;
   final VoidCallback onConnexion;
+  final String? utilisateurId;
 
   @override
   State<AvisApp> createState() => _AvisAppState();
@@ -89,14 +91,17 @@ class AvisApp extends StatefulWidget {
 class _AvisAppState extends State<AvisApp> {
   final _texte = TextEditingController();
   final _reponse = TextEditingController();
+  final _editionTexte = TextEditingController();
   Map<String, dynamic>? _data;
   bool _charge = true;
   bool _envoi = false;
+  bool _tout = false;
   String? _erreur;
-  int _note = 0;
   String? _repondreA;
   String _repondreNom = '';
-  bool _tout = false;
+  int _note = 0;
+  Map<String, dynamic>? _edition;
+  int _editionNote = 0;
 
   @override
   void initState() {
@@ -108,6 +113,7 @@ class _AvisAppState extends State<AvisApp> {
   void dispose() {
     _texte.dispose();
     _reponse.dispose();
+    _editionTexte.dispose();
     super.dispose();
   }
 
@@ -144,6 +150,55 @@ class _AvisAppState extends State<AvisApp> {
     }
   }
 
+  void _ouvrirEdition(Map<String, dynamic> noeud) {
+    setState(() {
+      _edition = noeud;
+      _editionNote = ((noeud['note'] as num?) ?? 0).toInt();
+      _editionTexte.text = noeud['texte'] as String? ?? '';
+      _repondreA = null;
+    });
+  }
+
+  Future<void> _enregistrerEdition() async {
+    final n = _edition;
+    if (n == null || _envoi) return;
+    setState(() { _envoi = true; _erreur = null; });
+    try {
+      await widget.api.modifierAvis(widget.appId, n['id'] as String,
+          note: n['parentId'] == null && _editionNote > 0 ? _editionNote : null,
+          texte: _editionTexte.text.trim());
+      _edition = null;
+      await _charger();
+    } on ApiException catch (e) {
+      setState(() => _erreur = e.message);
+    } catch (_) {
+      setState(() => _erreur = 'Modification impossible.');
+    } finally {
+      if (mounted) setState(() => _envoi = false);
+    }
+  }
+
+  Future<void> _supprimer(Map<String, dynamic> n) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Supprimer cet avis ?'),
+        content: const Text('Les réponses attachées seront aussi supprimées.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Annuler')),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Supprimer')),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    try {
+      await widget.api.supprimerAvis(widget.appId, n['id'] as String);
+      await _charger();
+    } on ApiException catch (e) {
+      if (mounted) setState(() => _erreur = e.message);
+    }
+  }
+
   String _quand(dynamic iso) {
     final d = DateTime.tryParse('$iso');
     if (d == null) return '';
@@ -160,13 +215,11 @@ class _AvisAppState extends State<AvisApp> {
     final texte = sombre ? Encre.texteSombre : Encre.nuit;
     final nombre = (_data?['nombre'] as num?)?.toInt() ?? 0;
     final note = (_data?['note'] as num?)?.toDouble() ?? 0;
-    final avis = (_data?['avis'] as List?) ?? [];
+    final avis = (_data?['avis'] as List?) ?? const [];
 
     return Container(
       padding: const EdgeInsets.only(top: 24),
-      decoration: BoxDecoration(
-        border: Border(top: BorderSide(color: Encre.trait)),
-      ),
+      decoration: BoxDecoration(border: Border(top: BorderSide(color: Encre.trait))),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           Text('Avis et commentaires', style: titre(20, couleur: texte)),
@@ -238,6 +291,50 @@ class _AvisAppState extends State<AvisApp> {
           const SizedBox(height: 8),
           Text(_erreur!, style: corps(12, couleur: Encre.echec)),
         ],
+        if (_edition != null) ...[
+          const SizedBox(height: 16),
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: sombre ? Encre.papierSombre : Encre.fond,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Modifier mon avis',
+                  style: corps(12, poids: FontWeight.w600, couleur: texte)),
+              if (_edition!['parentId'] == null) ...[
+                const SizedBox(height: 4),
+                _CoeursChoix(note: _editionNote,
+                    onChange: (n) => setState(() => _editionNote = n)),
+              ],
+              const SizedBox(height: 6),
+              TextField(
+                controller: _editionTexte,
+                minLines: 2,
+                maxLines: 4,
+                style: corps(13, couleur: texte),
+                onChanged: (_) => setState(() {}),
+                decoration: const InputDecoration(hintText: 'Votre avis…'),
+              ),
+              const SizedBox(height: 8),
+              Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+                TextButton(
+                  onPressed: () => setState(() => _edition = null),
+                  child: const Text('Annuler'),
+                ),
+                const SizedBox(width: 8),
+                FilledButton.icon(
+                  onPressed: _envoi ? null : _enregistrerEdition,
+                  style: FilledButton.styleFrom(backgroundColor: texte),
+                  icon: const Icon(Icons.check_rounded, size: 16),
+                  label: Text(_envoi ? 'Enregistrement…' : 'Enregistrer',
+                      style: corps(12, poids: FontWeight.w500,
+                          couleur: sombre ? Encre.nuit : Colors.white)),
+                ),
+              ]),
+            ]),
+          ),
+        ],
         if (_repondreA != null) ...[
           const SizedBox(height: 16),
           Container(
@@ -270,10 +367,7 @@ class _AvisAppState extends State<AvisApp> {
                   onPressed: _envoi || _reponse.text.trim().isEmpty
                       ? null
                       : () => _publier(parentId: _repondreA),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: texte,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                  ),
+                  style: FilledButton.styleFrom(backgroundColor: texte),
                   icon: const Icon(Icons.reply_rounded, size: 16),
                   label: Text(_envoi ? 'Envoi…' : 'Répondre',
                       style: corps(12, poids: FontWeight.w500,
@@ -303,8 +397,11 @@ class _AvisAppState extends State<AvisApp> {
             connecte: widget.connecte,
             onConnexion: widget.onConnexion,
             onRepondre: (id, nom) => setState(() {
-              _repondreA = id; _repondreNom = nom; _reponse.clear();
+              _repondreA = id; _repondreNom = nom; _reponse.clear(); _edition = null;
             }),
+            monId: widget.utilisateurId,
+            onModifier: _ouvrirEdition,
+            onSupprimer: _supprimer,
           ),
           if (avis.length > 3)
             Align(
@@ -330,6 +427,9 @@ class _FilAvis extends StatelessWidget {
     required this.connecte,
     required this.onConnexion,
     required this.onRepondre,
+    required this.monId,
+    required this.onModifier,
+    required this.onSupprimer,
   });
 
   final Map<String, dynamic> noeud;
@@ -338,6 +438,9 @@ class _FilAvis extends StatelessWidget {
   final bool connecte;
   final VoidCallback onConnexion;
   final void Function(String id, String nom) onRepondre;
+  final String? monId;
+  final void Function(Map<String, dynamic> noeud) onModifier;
+  final Future<void> Function(Map<String, dynamic> noeud) onSupprimer;
 
   @override
   Widget build(BuildContext context) {
@@ -345,8 +448,9 @@ class _FilAvis extends StatelessWidget {
     final texte = sombre ? Encre.texteSombre : Encre.nuit;
     final auteur = noeud['auteur'] as String? ?? 'Utilisateur';
     final initiale = auteur.characters.first.toUpperCase();
-    final reponses = (noeud['reponses'] as List?) ?? [];
+    final reponses = (noeud['reponses'] as List?) ?? const [];
     final note = (noeud['note'] as num?)?.toDouble();
+    final estMoi = connecte && monId != null && noeud['utilisateurId'] == monId;
 
     return Padding(
       padding: EdgeInsets.only(left: niveau == 0 ? 0 : 16, bottom: 14),
@@ -387,17 +491,41 @@ class _FilAvis extends StatelessWidget {
                   style: corps(13, couleur: sombre ? Encre.encre2Sombre : Encre.encre2, h: 1.5)),
             ],
             const SizedBox(height: 4),
-            TextButton(
-              onPressed: connecte
-                  ? () => onRepondre(noeud['id'] as String, auteur)
-                  : onConnexion,
-              style: TextButton.styleFrom(
-                padding: EdgeInsets.zero,
-                minimumSize: const Size(0, 28),
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            Row(children: [
+              TextButton(
+                onPressed: connecte
+                    ? () => onRepondre(noeud['id'] as String, auteur)
+                    : onConnexion,
+                style: TextButton.styleFrom(
+                  padding: EdgeInsets.zero,
+                  minimumSize: const Size(0, 28),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                child: Text('Répondre', style: corps(11, poids: FontWeight.w500)),
               ),
-              child: Text('Répondre', style: corps(11, poids: FontWeight.w500)),
-            ),
+              if (estMoi) ...[
+                const SizedBox(width: 14),
+                TextButton(
+                  onPressed: () => onModifier(noeud),
+                  style: TextButton.styleFrom(
+                    padding: EdgeInsets.zero,
+                    minimumSize: const Size(0, 28),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  child: Text('Modifier', style: corps(11, couleur: Encre.gris)),
+                ),
+                const SizedBox(width: 14),
+                TextButton(
+                  onPressed: () => onSupprimer(noeud),
+                  style: TextButton.styleFrom(
+                    padding: EdgeInsets.zero,
+                    minimumSize: const Size(0, 28),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  child: Text('Supprimer', style: corps(11, couleur: Encre.echec)),
+                ),
+              ],
+            ]),
           ]),
         ),
         for (final r in reponses)
@@ -410,6 +538,9 @@ class _FilAvis extends StatelessWidget {
               connecte: connecte,
               onConnexion: onConnexion,
               onRepondre: onRepondre,
+              monId: monId,
+              onModifier: onModifier,
+              onSupprimer: onSupprimer,
             ),
           ),
       ]),

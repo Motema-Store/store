@@ -89,6 +89,17 @@ class Api {
         ),
       );
 
+  Future<dynamic> patch(String chemin, Map<String, dynamic> corps) async => _lire(
+        await _client.patch(
+          Uri.parse('$base$chemin'),
+          headers: _entetes(json: true),
+          body: jsonEncode(corps),
+        ),
+      );
+
+  Future<dynamic> delete(String chemin) async =>
+      _lire(await _client.delete(Uri.parse('$base$chemin'), headers: _entetes()));
+
   Future<dynamic> put(String chemin, Map<String, dynamic> corps) async => _lire(
         await http.put(Uri.parse('$base$chemin'),
             headers: _entetes(json: true), body: jsonEncode(corps)),
@@ -159,6 +170,17 @@ class Api {
         if (texte != null && texte.isNotEmpty) 'texte': texte,
         if (parentId != null) 'parentId': parentId,
       }) as Map<String, dynamic>;
+
+  Future<Map<String, dynamic>> modifierAvis(String appId, String avisId,
+          {int? note, String? texte}) async =>
+      await patch('/apps/$appId/avis/$avisId', {
+        if (note != null) 'note': note,
+        if (texte != null) 'texte': texte,
+      }) as Map<String, dynamic>;
+
+  Future<void> supprimerAvis(String appId, String avisId) async {
+    await delete('/apps/$appId/avis/$avisId');
+  }
 
   Future<List<Map<String, dynamic>>> favoris() async {
     final r = await get('/me/favorites') as Map<String, dynamic>;

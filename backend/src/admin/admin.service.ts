@@ -218,6 +218,40 @@ export class AdminService {
     };
   }
 
+
+  async promotions() {
+    const rows = await query(
+      `select a.id, a.nom, a.slug, a.icone_url, a.promotion_rang, a.promotion_jusqu,
+              (select count(*) from avis v where v.application_id = a.id and v.parent_id is null) as avis
+       from application a where a.statut = 'PUBLIEE'
+       order by coalesce(a.promotion_rang, 999), a.nom`,
+    );
+    return { data: rows.map((r: any) => ({
+      id: r.id, nom: r.nom, slug: r.slug, iconeUrl: r.icone_url,
+      rang: r.promotion_rang === null ? null : Number(r.promotion_rang),
+      jusqua: r.promotion_jusqu, avis: Number(r.avis),
+    })) };
+  }
+
+  async promouvoir(id: string, brut: unknown, compte: any) {
+    const d = parse(
+      z.object({
+        rang: z.number().int().min(1).max(10).nullable(),
+        jusqua: z.string().datetime().nullable(),
+      }),
+      brut,
+    );
+    const a = await one(`select id, nom from application where id = $1 and statut = 'PUBLIEE'`, [id]);
+    if (!a) throw introuvable('Cette application');
+    await query(
+      `update application set promotion_rang = $2, promotion_jusqu = $3, maj_le = now() where id = $1`,
+      [id, d.rang, d.jusqua],
+    );
+    await journaliser(this.acteur(compte), 'application.promotion', 'application', id,
+      { rang: d.rang, jusqua: d.jusqua });
+    return { id, nom: a.nom, rang: d.rang, jusqua: d.jusqua };
+  }
+
   async catalogue(type?: string) {
     const data: any[] = [];
     if (!type || type === 'CATEGORIE') {
