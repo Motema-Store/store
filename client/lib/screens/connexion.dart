@@ -4,6 +4,8 @@ import '../main.dart';
 import '../theme.dart';
 import '../widgets/marque.dart';
 import '../widgets/etapes.dart';
+import '../widgets/bandeau_hors_ligne.dart';
+import '../reseau.dart';
 import 'code.dart';
 
 class Connexion extends StatefulWidget {
@@ -25,6 +27,10 @@ class _ConnexionState extends State<Connexion> {
 
   Future<void> _envoyer() async {
     final chiffres = _numero.text.replaceAll(RegExp(r'\D'), '');
+    if (!Reseau.enLigne.value) {
+      setState(() => _erreur = 'Connexion requise pour recevoir un code.');
+      return;
+    }
     if (chiffres.length < 9) {
       setState(() => _erreur = 'Entrez un numéro complet, neuf chiffres après +243.');
       return;
@@ -69,6 +75,7 @@ class _ConnexionState extends State<Connexion> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              BandeauHorsLigne(onRetry: () => SessionScope.of(context).api.verifierConnexion()),
               Row(children: [
                 if (Navigator.canPop(context)) ...[
                   IconButton(

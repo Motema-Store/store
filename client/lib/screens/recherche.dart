@@ -9,6 +9,8 @@ import '../main.dart';
 import '../theme.dart';
 import '../widgets/coeur_chargement.dart';
 import '../widgets/image_api.dart';
+import '../widgets/bandeau_hors_ligne.dart';
+import '../reseau.dart';
 import 'fiche.dart';
 
 class Recherche extends StatefulWidget {
@@ -30,10 +32,16 @@ class _RechercheState extends State<Recherche> {
   void initState() {
     super.initState();
     _lireRecentes();
+    Reseau.enLigne.addListener(_majReseau);
+  }
+
+  void _majReseau() {
+    if (mounted) setState(() {});
   }
 
   @override
   void dispose() {
+    Reseau.enLigne.removeListener(_majReseau);
     _minuteur?.cancel();
     _champ.dispose();
     super.dispose();
@@ -72,6 +80,10 @@ class _RechercheState extends State<Recherche> {
   Future<void> _chercher(String q) async {
     final terme = q.trim();
     if (terme.isEmpty) return;
+    if (!Reseau.enLigne.value) {
+      setState(() => _erreur = 'Recherche indisponible hors ligne.');
+      return;
+    }
     setState(() { _enCours = true; _erreur = null; });
     try {
       final r = await SessionScope.of(context).api.rechercher(
@@ -115,6 +127,7 @@ class _RechercheState extends State<Recherche> {
                 child: TextField(
                   controller: _champ,
                   autofocus: true,
+                  enabled: Reseau.enLigne.value,
                   onChanged: _saisir,
                   textInputAction: TextInputAction.search,
                   onSubmitted: (q) { _minuteur?.cancel(); _chercher(q); },
@@ -137,6 +150,7 @@ class _RechercheState extends State<Recherche> {
               ),
             ]),
           ),
+          BandeauHorsLigne(onRetry: () => SessionScope.of(context).api.verifierConnexion()),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 6),
             child: Row(children: [

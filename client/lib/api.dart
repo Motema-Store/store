@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/io_client.dart';
 
 import 'certificat.dart';
+import 'reseau.dart';
 
 class ApiException implements Exception {
   ApiException(this.statut, this.message, {this.code});
@@ -78,30 +79,71 @@ class Api {
     return jsonDecode(texte);
   }
 
+  Future<http.Response> _envoyer(Future<http.Response> Function() requete) async {
+    try {
+      final r = await requete();
+      Reseau.marquerEnLigne();
+      return r;
+    } on ApiException {
+      rethrow;
+    } catch (_) {
+      Reseau.marquerHorsLigne();
+      throw ApiException(0, 'Pas de connexion. Vérifiez votre réseau, puis réessayez.',
+          code: 'HORS_LIGNE');
+    }
+  }
+
+  /// Vérifie le serveur et met à jour l’état réseau global.
+  Future<bool> verifierConnexion() async {
+    try {
+      final r = await _client.get(Uri.parse('$base/health'));
+      final ok = r.statusCode == 200;
+      if (ok) {
+        Reseau.marquerEnLigne();
+      } else {
+        Reseau.marquerHorsLigne();
+      }
+      return ok;
+    } catch (_) {
+      Reseau.marquerHorsLigne();
+      return false;
+    }
+  }
+
   /// Envoie une requête avec le client épinglé (téléchargement de paquets).
-  Future<http.StreamedResponse> envoyer(http.BaseRequest requete) => _client.send(requete);
+  Future<http.StreamedResponse> envoyer(http.BaseRequest requete) async {
+    try {
+      final r = await _client.send(requete);
+      Reseau.marquerEnLigne();
+      return r;
+    } catch (_) {
+      Reseau.marquerHorsLigne();
+      throw ApiException(0, 'Pas de connexion. Vérifiez votre réseau, puis réessayez.',
+          code: 'HORS_LIGNE');
+    }
+  }
 
   Future<dynamic> get(String chemin) async =>
-      _lire(await _client.get(Uri.parse('$base$chemin'), headers: _entetes()));
+      _lire(await _envoyer(() => _client.get(Uri.parse('$base$chemin'), headers: _entetes())));
 
   Future<dynamic> post(String chemin, [Map<String, dynamic>? corps]) async => _lire(
-        await _client.post(
+        await _envoyer(() => _client.post(
           Uri.parse('$base$chemin'),
           headers: _entetes(json: corps != null),
           body: corps == null ? null : jsonEncode(corps),
-        ),
+        )),
       );
 
   Future<dynamic> patch(String chemin, Map<String, dynamic> corps) async => _lire(
-        await _client.patch(
+        await _envoyer(() => _client.patch(
           Uri.parse('$base$chemin'),
           headers: _entetes(json: true),
           body: jsonEncode(corps),
-        ),
+        )),
       );
 
   Future<dynamic> delete(String chemin) async =>
-      _lire(await _client.delete(Uri.parse('$base$chemin'), headers: _entetes()));
+      _lire(await _envoyer(() => _client.delete(Uri.parse('$base$chemin'), headers: _entetes())));
 
   Future<dynamic> put(String chemin, Map<String, dynamic> corps) async => _lire(
         await http.put(Uri.parse('$base$chemin'),

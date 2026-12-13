@@ -6,6 +6,9 @@ import '../widgets/coeur_chargement.dart';
 import '../widgets/image_api.dart';
 import '../widgets/avis_app.dart';
 import '../widgets/video_inline.dart';
+import '../widgets/bandeau_hors_ligne.dart';
+import '../cache_local.dart';
+import '../reseau.dart';
 import 'connexion.dart';
 import 'telechargements.dart';
 
@@ -37,6 +40,7 @@ class _FicheState extends State<Fiche> {
     try {
       final a = await api.fiche(widget.slug);
       final v = await api.versions(a['id'] as String);
+      await CacheLocal.fiche(widget.slug, {'app': a, 'versions': v});
       var favori = false;
       try {
         final favs = await api.favoris();
@@ -48,13 +52,39 @@ class _FicheState extends State<Fiche> {
         _favori = favori;
       });
     } on ApiException catch (e) {
-      setState(() => _erreur = e.message);
+      final cache = await CacheLocal.lireFiche(widget.slug);
+      if (cache != null) {
+        setState(() {
+          _app = (cache['app'] as Map).cast<String, dynamic>();
+          _versions = (cache['versions'] as List).cast<Map<String, dynamic>>();
+        });
+      } else {
+        setState(() => _erreur = e.code == 'HORS_LIGNE'
+            ? 'Fiche non disponible hors ligne. Reconnectez-vous.'
+            : e.message);
+      }
     } catch (_) {
-      setState(() => _erreur = 'Fiche indisponible.');
+      final cache = await CacheLocal.lireFiche(widget.slug);
+      if (cache != null) {
+        setState(() {
+          _app = (cache['app'] as Map).cast<String, dynamic>();
+          _versions = (cache['versions'] as List).cast<Map<String, dynamic>>();
+        });
+      } else {
+        setState(() => _erreur = 'Fiche indisponible.');
+      }
     }
   }
 
   Future<void> _basculerFavori() async {
+    if (!Reseau.enLigne.value) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Les favoris nécessitent une connexion.'),
+        ));
+      }
+      return;
+    }
     final api = SessionScope.of(context).api;
     final a = _app!;
     final voulu = !_favori;
@@ -166,6 +196,12 @@ class _FicheState extends State<Fiche> {
                             onPressed: _versions.isEmpty
                                 ? null
                                 : () {
+                                    if (!Reseau.enLigne.value) {
+                                      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                                        content: Text('Connexion requise pour installer.'),
+                                      ));
+                                      return;
+                                    }
                                     if (!SessionScope.of(context).connecte) {
                                       Navigator.of(context).push(MaterialPageRoute(
                                           builder: (_) => const Connexion()));
@@ -294,6 +330,8 @@ class _FicheState extends State<Fiche> {
                       child: SingleChildScrollView(
                         padding: const EdgeInsets.fromLTRB(24, 4, 24, 32),
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          BandeauHorsLigne(onRetry: () => api.verifierConnexion()),
+                          const SizedBox(height: 4),
                           if (large)
                             Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                               Expanded(flex: 4, child: gauche),

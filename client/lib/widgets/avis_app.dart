@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../api.dart';
 import '../theme.dart';
 import '../widgets/coeur_chargement.dart';
+import '../reseau.dart';
 
 const _rougeCoeur = Color(0xFFB83A3A);
 
@@ -216,6 +217,24 @@ class _AvisAppState extends State<AvisApp> {
     final nombre = (_data?['nombre'] as num?)?.toInt() ?? 0;
     final note = (_data?['note'] as num?)?.toDouble() ?? 0;
     final avis = (_data?['avis'] as List?) ?? const [];
+    if (!Reseau.enLigne.value) {
+      return Container(
+        padding: const EdgeInsets.only(top: 24),
+        decoration: BoxDecoration(border: Border(top: BorderSide(color: Encre.trait))),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('Avis et commentaires', style: titre(20, couleur: texte)),
+          const SizedBox(height: 8),
+          Row(children: [
+            const Icon(Icons.cloud_off_rounded, size: 18),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text('Les avis sont disponibles en ligne. Reconnectez-vous pour les lire et publier.',
+                  style: corps(12, couleur: Encre.gris)),
+            ),
+          ]),
+        ]),
+      );
+    }
 
     return Container(
       padding: const EdgeInsets.only(top: 24),

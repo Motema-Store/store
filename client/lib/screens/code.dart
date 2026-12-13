@@ -3,6 +3,7 @@ import '../api.dart';
 import '../main.dart';
 import '../theme.dart';
 import '../widgets/etapes.dart';
+import '../reseau.dart';
 import 'secteur.dart';
 import 'accueil.dart';
 
@@ -29,6 +30,10 @@ class _CodeState extends State<Code> {
   }
 
   Future<void> _verifier() async {
+    if (!Reseau.enLigne.value) {
+      setState(() => _erreur = 'Connexion requise pour vérifier le code.');
+      return;
+    }
     if (_code.text.length != 6) {
       setState(() => _erreur = 'Six chiffres exactement.');
       return;

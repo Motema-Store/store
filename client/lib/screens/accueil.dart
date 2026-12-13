@@ -8,6 +8,9 @@ import '../widgets/marque.dart';
 import '../widgets/image_api.dart';
 import '../widgets/carrousel_promos.dart';
 import '../widgets/barre_navigation.dart';
+import '../widgets/bandeau_hors_ligne.dart';
+import '../cache_local.dart';
+import '../reseau.dart';
 import 'jeux.dart';
 import 'recherche.dart';
 import 'connexion.dart';
@@ -41,6 +44,7 @@ class _AccueilState extends State<Accueil> {
     try {
       final session = SessionScope.of(context);
       final s = await session.api.accueil();
+      await CacheLocal.accueil(s);
       setState(() {
         _sections = (s['sections'] as List).cast<Map<String, dynamic>>();
         _promotions = ((s['promotions'] as List?) ?? []).cast<Map<String, dynamic>>();
@@ -48,10 +52,30 @@ class _AccueilState extends State<Accueil> {
       });
       if (session.connecte) _chargerRecommandations(session.api);
     } on ApiException catch (e) {
-      setState(() => _erreur = 'Catalogue indisponible : ${e.message}');
+      final cache = await CacheLocal.lireAccueil();
+      if (cache != null) {
+        setState(() {
+          _sections = (cache['sections'] as List).cast<Map<String, dynamic>>();
+          _promotions = ((cache['promotions'] as List?) ?? []).cast<Map<String, dynamic>>();
+          _erreur = null;
+        });
+      } else {
+        setState(() => _erreur = e.code == 'HORS_LIGNE'
+            ? 'Catalogue indisponible hors ligne. Reconnectez-vous pour le charger.'
+            : 'Catalogue indisponible : ${e.message}');
+      }
     } catch (_) {
-      setState(() => _erreur =
-          'Catalogue indisponible. Vérifiez votre connexion, puis réessayez.');
+      final cache = await CacheLocal.lireAccueil();
+      if (cache != null) {
+        setState(() {
+          _sections = (cache['sections'] as List).cast<Map<String, dynamic>>();
+          _promotions = ((cache['promotions'] as List?) ?? []).cast<Map<String, dynamic>>();
+          _erreur = null;
+        });
+      } else {
+        setState(() => _erreur =
+            'Catalogue indisponible. Vérifiez votre connexion, puis réessayez.');
+      }
     }
   }
 
@@ -143,8 +167,16 @@ class _AccueilState extends State<Accueil> {
       final recherche = Padding(
         padding: const EdgeInsets.only(right: 24),
         child: GestureDetector(
-          onTap: () => Navigator.of(context)
-              .push(MaterialPageRoute(builder: (_) => const Recherche())),
+          onTap: () {
+            if (!Reseau.enLigne.value) {
+              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                content: Text('La recherche nécessite une connexion.'),
+              ));
+              return;
+            }
+            Navigator.of(context)
+                .push(MaterialPageRoute(builder: (_) => const Recherche()));
+          },
           child: Container(
             height: 52,
             padding: const EdgeInsets.symmetric(horizontal: 8),
@@ -269,6 +301,7 @@ class _AccueilState extends State<Accueil> {
         entete,
         const SizedBox(height: 12),
         recherche,
+        BandeauHorsLigne(onRetry: () => session.api.verifierConnexion()),
         const SizedBox(height: 10),
         Expanded(child: liste),
       ]);

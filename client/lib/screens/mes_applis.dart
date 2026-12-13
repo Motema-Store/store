@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 
-import '../api.dart';
 import '../installation.dart';
 import '../installation_model.dart';
+import '../cache_local.dart';
+import '../reseau.dart';
+import '../widgets/bandeau_hors_ligne.dart';
 import '../main.dart';
 import '../theme.dart';
 import '../widgets/coeur_chargement.dart';
@@ -32,24 +34,29 @@ class _MesApplisState extends State<MesApplis> {
 
   Future<void> _charger() async {
     final session = SessionScope.of(context);
+    List<Map<String, dynamic>> store = const [];
+    List<Map<String, dynamic>> histo = const [];
     try {
-      final store = await session.api.applications();
-      final histo = await session.api.telechargements();
-      final installees = await Installation.installed();
-      final dispo = await Installation.disponible();
-      if (!mounted) return;
-      setState(() {
-        _store = store;
-        _historique = histo;
-        _installees = installees;
-        _android = dispo;
-        _erreur = null;
-      });
-    } on ApiException catch (e) {
-      if (mounted) setState(() => _erreur = e.message);
+      store = await session.api.applications();
     } catch (_) {
-      if (mounted) setState(() => _erreur = 'Applications indisponibles.');
+      // Hors ligne : les applications du catalogue ne sont pas connues.
     }
+    try {
+      histo = await session.api.telechargements();
+      await CacheLocal.telechargements(histo);
+    } catch (_) {
+      histo = await CacheLocal.lireTelechargements();
+    }
+    final installees = await Installation.installed();
+    final dispo = await Installation.disponible();
+    if (!mounted) return;
+    setState(() {
+      _store = store;
+      _historique = histo;
+      _installees = installees;
+      _android = dispo;
+      _erreur = null;
+    });
   }
 
   List<Map<String, dynamic>> get _liees {
@@ -102,7 +109,9 @@ class _MesApplisState extends State<MesApplis> {
 
     return Scaffold(
       appBar: AppBar(title: const Text('Mes applications')),
-      body: _erreur != null
+      body: Column(children: [
+        BandeauHorsLigne(onRetry: () => SessionScope.of(context).api.verifierConnexion()),
+        Expanded(child: _erreur != null
           ? Center(
               child: Column(mainAxisSize: MainAxisSize.min, children: [
                 Text(_erreur!, style: corps(12.5, couleur: Encre.echec)),
@@ -150,6 +159,34 @@ class _MesApplisState extends State<MesApplis> {
                         )
                       else
                         for (final e in installees) _carte(e, texte, sombre),
+                      if (!Reseau.enLigne.value && (_installees ?? const []).isNotEmpty) ...[
+                        const SizedBox(height: 24),
+                        _Titre(texte: 'Sur cet appareil', nombre: _installees!.length),
+                        for (final i in _installees!)
+                          Container(
+                            margin: const EdgeInsets.only(bottom: 8),
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              color: sombre ? Encre.papierSombre : Colors.white,
+                              border: Border.all(color: Encre.trait),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Row(children: [
+                              const Icon(Icons.android_rounded, size: 22),
+                              const SizedBox(width: 10),
+                              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                Text(i.label, style: corps(13, poids: FontWeight.w600, couleur: texte)),
+                                Text('${i.packageName} · v${i.versionName}',
+                                    style: corps(10.5, couleur: Encre.gris)),
+                              ])),
+                              IconButton(
+                                tooltip: 'Ouvrir',
+                                icon: const Icon(Icons.open_in_new_rounded, size: 19),
+                                onPressed: () => Installation.open(i.packageName),
+                              ),
+                            ]),
+                          ),
+                      ],
                       const SizedBox(height: 24),
                       _Titre(texte: 'Téléchargements', nombre: _historique?.length ?? 0),
                       if ((_historique ?? const []).isEmpty)
@@ -163,6 +200,8 @@ class _MesApplisState extends State<MesApplis> {
                     ],
                   ),
                 ),
+        ),
+      ]),
     );
   }
 
