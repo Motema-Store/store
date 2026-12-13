@@ -1,9 +1,14 @@
 import 'dart:async';
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
 import '../api.dart';
 import '../main.dart';
 import '../theme.dart';
-import '../widgets/marque.dart';
+import '../widgets/coeur_chargement.dart';
+import '../widgets/image_api.dart';
 import 'fiche.dart';
 
 class Recherche extends StatefulWidget {
@@ -16,8 +21,16 @@ class _RechercheState extends State<Recherche> {
   final _champ = TextEditingController();
   Timer? _minuteur;
   List<Map<String, dynamic>>? _resultats;
+  List<String> _recentes = [];
   String? _erreur;
   bool _enCours = false;
+  String _filtre = 'TOUT';
+
+  @override
+  void initState() {
+    super.initState();
+    _lireRecentes();
+  }
 
   @override
   void dispose() {
@@ -26,93 +39,261 @@ class _RechercheState extends State<Recherche> {
     super.dispose();
   }
 
+  Future<void> _lireRecentes() async {
+    final prefs = await SharedPreferences.getInstance();
+    final brut = prefs.getString('motema.recherches');
+    if (brut == null) return;
+    try {
+      final liste = (jsonDecode(brut) as List).cast<String>();
+      if (mounted) setState(() => _recentes = liste);
+    } catch (_) {}
+  }
+
+  Future<void> _enregistrer(String q) async {
+    final terme = q.trim();
+    if (terme.length < 2) return;
+    final liste = [terme, ..._recentes.where((x) => x.toLowerCase() != terme.toLowerCase())]
+        .take(6)
+        .toList();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('motema.recherches', jsonEncode(liste));
+    if (mounted) setState(() => _recentes = liste);
+  }
+
   void _saisir(String q) {
     _minuteur?.cancel();
     if (q.trim().isEmpty) {
-      setState(() => _resultats = null);
+      setState(() { _resultats = null; _erreur = null; });
       return;
     }
-    _minuteur = Timer(const Duration(milliseconds: 350), () => _chercher(q));
+    _minuteur = Timer(const Duration(milliseconds: 320), () => _chercher(q));
   }
 
   Future<void> _chercher(String q) async {
-    setState(() {
-      _enCours = true;
-      _erreur = null;
-    });
+    final terme = q.trim();
+    if (terme.isEmpty) return;
+    setState(() { _enCours = true; _erreur = null; });
     try {
-      final r = await SessionScope.of(context).api.rechercher(q.trim());
+      final r = await SessionScope.of(context).api.rechercher(
+            terme,
+            rubrique: _filtre == 'TOUT' ? null : _filtre,
+          );
       if (!mounted) return;
       setState(() => _resultats = r);
+      _enregistrer(terme);
     } on ApiException catch (e) {
-      setState(() => _erreur = e.message);
+      if (mounted) setState(() => _erreur = e.message);
     } catch (_) {
-      setState(() => _erreur = 'Recherche indisponible.');
+      if (mounted) setState(() => _erreur = 'Recherche indisponible.');
     } finally {
       if (mounted) setState(() => _enCours = false);
     }
+  }
+
+  void _lancer(String terme) {
+    _champ.text = terme;
+    _champ.selection = TextSelection.collapsed(offset: terme.length);
+    _chercher(terme);
   }
 
   @override
   Widget build(BuildContext context) {
     final sombre = Theme.of(context).brightness == Brightness.dark;
     final texte = sombre ? Encre.texteSombre : Encre.nuit;
-
     return Scaffold(
-      appBar: AppBar(title: const Text('Recherche')),
-      body: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 24),
-        child: Column(
-          children: [
-            TextField(
-              controller: _champ,
-              autofocus: true,
-              onChanged: _saisir,
-              style: corps(14, couleur: texte),
-              decoration: const InputDecoration(
-                hintText: 'Nom, éditeur, mot-clé',
-                prefixIcon: Icon(Icons.search, size: 18),
+      body: SafeArea(
+        child: Column(children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(8, 8, 16, 4),
+            child: Row(children: [
+              IconButton(
+                tooltip: 'Retour',
+                icon: const Icon(Icons.arrow_back_rounded),
+                onPressed: () => Navigator.of(context).pop(),
               ),
-            ),
-            const SizedBox(height: 8),
-            if (_enCours) const LinearProgressIndicator(minHeight: 2),
-            Expanded(
-              child: _erreur != null
-                  ? Center(child: Text(_erreur!, style: corps(12.5, couleur: Encre.echec)))
-                  : _resultats == null
-                      ? Center(
-                          child: Text('Tapez au moins une lettre.',
-                              style: corps(12.5, couleur: Encre.gris)))
-                      : _resultats!.isEmpty
-                          ? Center(
-                              child: Text('Rien pour « ${_champ.text} ».',
-                                  style: corps(13, couleur: Encre.gris)))
-                          : ListView.separated(
-                              itemCount: _resultats!.length,
-                              separatorBuilder: (_, __) => const Divider(height: 1),
-                              itemBuilder: (context, i) {
-                                final a = _resultats![i];
-                                return ListTile(
-                                  contentPadding: EdgeInsets.zero,
-                                  leading: Marque(a['nom'] as String, taille: 44, rayon: 11),
-                                  title: Text(a['nom'] as String,
-                                      style: corps(13.5, poids: FontWeight.w500, couleur: texte)),
-                                  subtitle: Text(
-                                    '${(a['categorie'] as Map?)?['libelle'] ?? ''} · '
-                                    '${(a['tailleOctets'] as num) ~/ (1024 * 1024)} Mo',
-                                    style: corps(11.5, couleur: Encre.gris),
-                                  ),
-                                  trailing: const Icon(Icons.chevron_right, size: 18),
-                                  onTap: () => Navigator.of(context).push(MaterialPageRoute(
-                                    builder: (_) => Fiche(slug: a['slug'] as String),
-                                  )),
-                                );
-                              },
-                            ),
-            ),
-          ],
-        ),
+              Expanded(
+                child: TextField(
+                  controller: _champ,
+                  autofocus: true,
+                  onChanged: _saisir,
+                  textInputAction: TextInputAction.search,
+                  onSubmitted: (q) { _minuteur?.cancel(); _chercher(q); },
+                  style: corps(14, couleur: texte),
+                  decoration: InputDecoration(
+                    hintText: 'Nom, éditeur, mot-clé…',
+                    prefixIcon: const Icon(Icons.search_rounded, size: 20),
+                    suffixIcon: _champ.text.isEmpty
+                        ? null
+                        : IconButton(
+                            tooltip: 'Effacer',
+                            icon: const Icon(Icons.close_rounded, size: 18),
+                            onPressed: () {
+                              _champ.clear();
+                              setState(() { _resultats = null; _erreur = null; });
+                            },
+                          ),
+                  ),
+                ),
+              ),
+            ]),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 6),
+            child: Row(children: [
+              for (final f in const [['TOUT', 'Tout'], ['APPLICATION', 'Applications'], ['JEU', 'Jeux']])
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: ChoiceChip(
+                    label: Text(f[1], style: corps(11.5)),
+                    selected: _filtre == f[0],
+                    onSelected: (_) {
+                      setState(() => _filtre = f[0]);
+                      if (_champ.text.trim().isNotEmpty) _chercher(_champ.text);
+                    },
+                    showCheckmark: false,
+                    selectedColor: sombre ? const Color(0xFF1B2940) : Encre.nuit,
+                    backgroundColor: Colors.transparent,
+                    side: BorderSide(color: Encre.traitFort),
+                    labelStyle: corps(11.5,
+                        poids: _filtre == f[0] ? FontWeight.w600 : FontWeight.w400,
+                        couleur: _filtre == f[0] ? Colors.white : Encre.gris),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
+                  ),
+                ),
+            ]),
+          ),
+          Expanded(child: _corps(texte, sombre)),
+        ]),
       ),
+    );
+  }
+
+  Widget _corps(Color texte, bool sombre) {
+    if (_erreur != null) {
+      return Center(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Text(_erreur!, style: corps(12.5, couleur: Encre.echec)),
+          TextButton(onPressed: () => _chercher(_champ.text), child: const Text('Réessayer')),
+        ]),
+      );
+    }
+    if (_enCours) return const CoeurChargement(message: 'Recherche en cours…');
+    if (_resultats == null) {
+      return ListView(
+        padding: const EdgeInsets.fromLTRB(24, 12, 24, 24),
+        children: [
+          Text('Cherchez une application, un jeu, un éditeur.',
+              style: corps(13, couleur: Encre.gris)),
+          if (_recentes.isNotEmpty) ...[
+            const SizedBox(height: 24),
+            Text('RECHERCHES RÉCENTES', style: etichete.copyWith(color: Encre.gris)),
+            const SizedBox(height: 10),
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              for (final r in _recentes)
+                ActionChip(
+                  avatar: const Icon(Icons.history_rounded, size: 15),
+                  label: Text(r, style: corps(12)),
+                  onPressed: () => _lancer(r),
+                ),
+            ]),
+          ],
+          const SizedBox(height: 24),
+          Text('SUGGESTIONS', style: etichete.copyWith(color: Encre.gris)),
+          const SizedBox(height: 10),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            for (final s in const ['Lipa', 'Facturation', 'Jeux', 'Éducation', 'Stock'])
+              ActionChip(
+                label: Text(s, style: corps(12)),
+                onPressed: () => _lancer(s),
+              ),
+          ]),
+        ],
+      );
+    }
+    if (_resultats!.isEmpty) {
+      return Center(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Icon(Icons.search_off_rounded, size: 44, color: Encre.traitFort),
+          const SizedBox(height: 10),
+          Text('Aucun résultat pour « ${_champ.text} ».',
+              style: corps(13, couleur: Encre.gris)),
+          const SizedBox(height: 6),
+          Text('Essayez un autre mot ou changez de filtre.',
+              style: corps(11.5, couleur: Encre.gris)),
+        ]),
+      );
+    }
+    return ListView.separated(
+      padding: const EdgeInsets.fromLTRB(24, 8, 24, 32),
+      itemCount: _resultats!.length + 1,
+      separatorBuilder: (_, __) => const SizedBox(height: 8),
+      itemBuilder: (context, i) {
+        if (i == 0) {
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: Text('${_resultats!.length} résultat${_resultats!.length > 1 ? 's' : ''}',
+                style: corps(11, couleur: Encre.gris)),
+          );
+        }
+        final a = _resultats![i - 1];
+        final note = (a['note'] as num?)?.toDouble() ?? 0;
+        return GestureDetector(
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(
+              builder: (_) => Fiche(slug: a['slug'] as String))),
+          child: Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: sombre ? Encre.papierSombre : Colors.white,
+              border: Border.all(color: Encre.trait),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Row(children: [
+              LogoApp(
+                api: SessionScope.of(context).api,
+                nom: a['nom'] as String? ?? '',
+                url: a['iconeUrl'] as String?,
+                taille: 52,
+                rayon: 12,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Row(children: [
+                    Flexible(
+                      child: Text(a['nom'] as String? ?? '',
+                          maxLines: 1, overflow: TextOverflow.ellipsis,
+                          style: corps(13.5, poids: FontWeight.w600, couleur: texte)),
+                    ),
+                    if ((a['editeur'] as Map?)?['verifie'] == true) ...[
+                      const SizedBox(width: 4),
+                      Icon(Icons.verified, size: 14,
+                          color: sombre ? const Color(0xFF93AEF5) : const Color(0xFF17368F)),
+                    ],
+                  ]),
+                  const SizedBox(height: 3),
+                  Row(children: [
+                    if (note > 0) ...[
+                      const Icon(Icons.favorite, size: 12, color: Color(0xFFB83A3A)),
+                      const SizedBox(width: 3),
+                      Text(note.toStringAsFixed(1).replaceAll('.', ','),
+                          style: corps(10.5, poids: FontWeight.w600, couleur: Encre.gris)),
+                      const SizedBox(width: 8),
+                    ],
+                    Expanded(
+                      child: Text(
+                          '${(a['categorie'] as Map?)?['libelle'] ?? ''} · '
+                          '${(a['tailleOctets'] as num) ~/ (1024 * 1024)} Mo',
+                          maxLines: 1, overflow: TextOverflow.ellipsis,
+                          style: corps(10.5, couleur: Encre.gris)),
+                    ),
+                  ]),
+                ]),
+              ),
+              const Icon(Icons.chevron_right_rounded, size: 20),
+            ]),
+          ),
+        );
+      },
     );
   }
 }

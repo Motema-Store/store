@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../api.dart';
 import '../main.dart';
 import '../theme.dart';
+import '../widgets/coeur_chargement.dart';
 import '../widgets/etapes.dart';
 import 'accueil.dart';
 
@@ -90,7 +91,7 @@ class _SecteurState extends State<Secteur> {
               const SizedBox(height: 16),
               Expanded(
                 child: _charge
-                    ? const Center(child: CircularProgressIndicator())
+                    ? const CoeurChargement()
                     : ListView.separated(
                         itemCount: _secteurs.length,
                         separatorBuilder: (_, __) => const Divider(height: 1),

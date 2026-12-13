@@ -178,8 +178,11 @@ export class DevService {
         categorieId: z.string().uuid(),
         descriptionCourte: z.string().max(80).optional(),
         iconeUrl: z.string().max(500).refine((v) => v.startsWith('http') || v.startsWith('/v1/assets/'), 'URL ou chemin /v1/assets attendu').optional(),
+        ramMinMo: z.number().int().min(512).max(16384).optional(),
+        typeEcran: z.enum(['TOUS', 'TELEPHONE', 'TABLETTE']).optional(),
         videoUrl: z.string().max(500).refine((v) => v.startsWith('http') || v.startsWith('/v1/assets/'), 'URL ou chemin /v1/assets attendu').optional(),
         captures: z.array(z.string().max(500).refine((v) => v.startsWith('http') || v.startsWith('/v1/assets/'), 'URL ou chemin /v1/assets attendu')).max(8).optional(),
+        capturesTablette: z.array(z.string().max(500).refine((v) => v.startsWith('http') || v.startsWith('/v1/assets/'), 'URL ou chemin /v1/assets attendu')).max(8).optional(),
         secteurs: z.array(z.string().uuid()).optional(),
       }),
       brut,
@@ -197,9 +200,9 @@ export class DevService {
       slug = `${base}-${n++}`;
     }
     const a = await one<any>(
-      `insert into application (editeur_id, package_name, nom, slug, rubrique, categorie_id, resume, icone_url, video_url, statut)
-       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,'BROUILLON') returning *`,
-      [editeurId, d.packageName, d.nom, slug, d.rubrique, d.categorieId, d.descriptionCourte ?? null, d.iconeUrl ?? null, d.videoUrl ?? null],
+      `insert into application (editeur_id, package_name, nom, slug, rubrique, categorie_id, resume, icone_url, video_url, ram_min_mo, type_ecran, statut)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,'BROUILLON') returning *`,
+      [editeurId, d.packageName, d.nom, slug, d.rubrique, d.categorieId, d.descriptionCourte ?? null, d.iconeUrl ?? null, d.videoUrl ?? null, d.ramMinMo ?? 2048, d.typeEcran ?? 'TOUS'],
     );
     for (const s of d.secteurs ?? []) {
       await query(`insert into application_secteur (application_id, secteur_id) values ($1,$2)
@@ -209,6 +212,11 @@ export class DevService {
     for (const url of d.captures ?? []) {
       await query(`insert into capture (application_id, url, ordre, format, largeur, hauteur)
                    values ($1,$2,$3,'PHONE',1080,1920)`, [a!.id, url, ordre++]);
+    }
+    ordre = 0;
+    for (const url of d.capturesTablette ?? []) {
+      await query(`insert into capture (application_id, url, ordre, format, largeur, hauteur)
+                   values ($1,$2,$3,'TABLET',2048,1536)`, [a!.id, url, ordre++]);
     }
     return this.resumeApp(a);
   }

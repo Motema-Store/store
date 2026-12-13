@@ -3,6 +3,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../api.dart';
 import '../main.dart';
 import '../theme.dart';
+import '../widgets/coeur_chargement.dart';
 import '../widgets/image_api.dart';
 import '../widgets/avis_app.dart';
 import 'connexion.dart';
@@ -97,9 +98,15 @@ class _FicheState extends State<Fiche> {
           ? Center(child: Padding(padding: const EdgeInsets.all(24),
               child: Text(_erreur!, style: corps(13, couleur: Encre.echec))))
           : a == null
-              ? const Center(child: CircularProgressIndicator())
+              ? const CoeurChargement()
               : LayoutBuilder(builder: (context, contraintes) {
                   final large = contraintes.maxWidth >= 840;
+                  final tablette = large && ((a['capturesTablette'] as List?)?.isNotEmpty ?? false);
+                  final captures = ((tablette ? a['capturesTablette'] : a['captures']) as List?)
+                          ?.cast<String>() ?? const <String>[];
+                  final urlVideo = tablette
+                      ? (a['videoUrlTablette'] as String? ?? a['videoUrl'] as String?)
+                      : a['videoUrl'] as String?;
 
                   final gauche = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Row(children: [
@@ -155,7 +162,7 @@ class _FicheState extends State<Fiche> {
                         constraints: const BoxConstraints(maxWidth: 420),
                         child: SizedBox(
                           width: double.infinity,
-                          child: FilledButton(
+                          child: FilledButton.icon(
                             onPressed: _versions.isEmpty
                                 ? null
                                 : () {
@@ -177,7 +184,9 @@ class _FicheState extends State<Fiche> {
                               padding: const EdgeInsets.symmetric(vertical: 16),
                               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                             ),
-                            child: Text('Installer',
+                            icon: Icon(Icons.download_rounded, size: 18,
+                                color: sombre ? Encre.nuit : Colors.white),
+                            label: Text('Installer',
                                 style: corps(13.5, poids: FontWeight.w500,
                                     couleur: sombre ? Encre.nuit : Colors.white)),
                           ),
@@ -188,6 +197,8 @@ class _FicheState extends State<Fiche> {
                     const Divider(),
                     _ligne('Version', a['versionNom'] as String? ?? '—'),
                     _ligne('Android minimum', 'API ${a['versionMinAndroid'] ?? '—'}'),
+                    _ligne('RAM minimale', '${a['ramMinMo'] ?? '—'} Mo'),
+                    _ligne('Type d’écran', _ecran(a['typeEcran'] as String?)),
                     _ligne('Permissions', _permissions(a)),
                     _ligne('Éditeur', (a['editeur'] as Map?)?['nomPublic'] ?? '—'),
                     _ligne('Catégorie', (a['categorie'] as Map?)?['libelle'] ?? '—'),
@@ -207,30 +218,29 @@ class _FicheState extends State<Fiche> {
                       child: Text(a['descriptionLongue'] as String? ?? '',
                           style: corps(14, couleur: Encre.encre2, h: 1.6)),
                     ),
-                    if ((a['videoUrl'] as String?) != null) ...[
+                    if (urlVideo != null) ...[
                       const SizedBox(height: 24),
-                      _CarteVideo(api: api, url: a['videoUrl'] as String, sombre: sombre),
+                      _CarteVideo(api: api, url: urlVideo, sombre: sombre),
                     ],
-                    if ((a['captures'] as List?)?.isNotEmpty == true) ...[
+                    if (captures.isNotEmpty) ...[
                       const SizedBox(height: 28),
                       Text('Aperçus', style: titre(20, couleur: texte)),
                       const SizedBox(height: 12),
                       SizedBox(
-                        height: 356,
+                        height: tablette ? 225 : 356,
                         child: ListView.separated(
                           scrollDirection: Axis.horizontal,
-                          itemCount: (a['captures'] as List).length,
+                          itemCount: captures.length,
                           separatorBuilder: (_, __) => const SizedBox(width: 12),
                           itemBuilder: (context, i) {
-                            final url = (a['captures'] as List)[i] as String;
+                            final url = captures[i];
                             return GestureDetector(
-                              onTap: () => _ouvrirApercu(
-                                  context, api, (a['captures'] as List).cast<String>(), i),
+                              onTap: () => _ouvrirApercu(context, api, captures, i),
                               child: ImageApi(
                                 api: api,
                                 chemin: url,
-                                width: 200,
-                                height: 356,
+                                width: tablette ? 300 : 200,
+                                height: tablette ? 225 : 356,
                                 rayon: 12,
                                 repli: Container(color: Encre.fond),
                               ),
@@ -356,6 +366,12 @@ class _FicheState extends State<Fiche> {
       },
     );
   }
+
+  String _ecran(String? type) => switch (type) {
+        'TELEPHONE' => 'Téléphone uniquement',
+        'TABLETTE' => 'Tablette uniquement',
+        _ => 'Téléphone et tablette',
+      };
 
   String _date(String? iso) {
     final d = DateTime.tryParse(iso ?? '');

@@ -1,0 +1,78 @@
+import 'dart:io';
+
+import 'package:flutter/services.dart';
+
+import 'installation_model.dart';
+
+class Installation {
+  static const _canal = MethodChannel('motema/installation');
+
+  static Future<bool> disponible() async {
+    if (!Platform.isAndroid) return false;
+    try {
+      await _canal.invokeMethod<List<dynamic>>('installed');
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static Future<List<AppInstallee>> installed() async {
+    if (!Platform.isAndroid) return const [];
+    try {
+      final brut = await _canal.invokeMethod<List<dynamic>>('installed') ?? const [];
+      return brut.map((e) {
+        final m = (e as Map).cast<String, dynamic>();
+        return AppInstallee(
+          packageName: m['packageName'] as String? ?? '',
+          versionCode: (m['versionCode'] as num?)?.toInt() ?? 0,
+          versionName: m['versionName'] as String? ?? '',
+          label: m['label'] as String? ?? '',
+        );
+      }).toList();
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  static Future<bool> uninstall(String packageName) async {
+    if (!Platform.isAndroid) return false;
+    try {
+      return await _canal.invokeMethod<bool>('uninstall', {'package': packageName}) ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static Future<bool> open(String packageName) async {
+    if (!Platform.isAndroid) return false;
+    try {
+      return await _canal.invokeMethod<bool>('open', {'package': packageName}) ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static Future<bool> install(String chemin) async {
+    if (!Platform.isAndroid) return false;
+    try {
+      return await _canal.invokeMethod<bool>('install', {'path': chemin}) ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static Future<String?> sauver(String nom, List<int> octets) async {
+    if (!Platform.isAndroid) return null;
+    try {
+      final dossier = Directory('${Directory.systemTemp.path}/motema');
+      await dossier.create(recursive: true);
+      final propre = nom.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'), '_');
+      final fichier = File('${dossier.path}/$propre.apk');
+      await fichier.writeAsBytes(octets);
+      return fichier.path;
+    } catch (_) {
+      return null;
+    }
+  }
+}

@@ -129,8 +129,8 @@ class Api {
   Future<Map<String, dynamic>> accueil() async =>
       await get('/home') as Map<String, dynamic>;
 
-  Future<List<Map<String, dynamic>>> rechercher(String q) async {
-    final r = await get('/search?q=${Uri.encodeQueryComponent(q)}') as Map<String, dynamic>;
+  Future<List<Map<String, dynamic>>> rechercher(String q, {String? rubrique}) async {
+    final r = await get('/search?q=${Uri.encodeQueryComponent(q)}${rubrique != null ? '&rubrique=$rubrique' : ''}') as Map<String, dynamic>;
     return (r['data'] as List).cast<Map<String, dynamic>>();
   }
 

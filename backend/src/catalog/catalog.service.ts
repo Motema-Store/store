@@ -20,7 +20,7 @@ const BASE = `
          (e.statut_verification = 'VERIFIE') as ed_verifie,
          v.version_name, v.version_code, v.taille_octets, v.min_sdk,
          a.hashtags, a.public_cible, a.video_url, a.politique_confidentialite,
-         a.banniere_url, a.promotion_rang,
+         a.banniere_url, a.promotion_rang, a.ram_min_mo, a.type_ecran, a.video_url_tablette,
          (select count(*) from telechargement t join version vv on vv.id = t.version_id
            where vv.application_id = a.id) as installations,
          (select round(avg(note)::numeric, 1) from avis av
@@ -57,7 +57,10 @@ export class CatalogService {
       resume: r.resume,
       iconeUrl: r.icone_url,
       banniereUrl: r.banniere_url ?? null,
+      ramMinMo: r.ram_min_mo === null ? null : Number(r.ram_min_mo),
+      typeEcran: r.type_ecran ?? 'TOUS',
       versionNom: r.version_name,
+      versionCode: Number(r.version_code ?? 0),
       tailleOctets: Number(r.taille_octets ?? 0),
       misAJourLe: r.maj_le,
       note: Number(r.avis_note ?? 0),
@@ -130,7 +133,7 @@ export class CatalogService {
       throw new ApiError(410, 'APP_SUSPENDED', 'Application retirée', 'Cette application a été retirée du catalogue.');
     }
     const [captures, permissions, secteurs, similaires] = await Promise.all([
-      query(`select url from capture where application_id = $1 order by ordre`, [r.id]),
+      query(`select url, format from capture where application_id = $1 order by ordre`, [r.id]),
       query(`select nom, libelle, usage from permission_app where application_id = $1 order by nom`, [r.id]),
       query(`select s.id, s.libelle from application_secteur asx join secteur s on s.id = asx.secteur_id
              where asx.application_id = $1 order by s.ordre`, [r.id]),
@@ -141,7 +144,9 @@ export class CatalogService {
     return {
       ...this.resume(r),
       descriptionLongue: r.description_longue,
-      captures: captures.map((x: any) => x.url),
+      captures: captures.filter((x: any) => x.format !== 'TABLET').map((x: any) => x.url),
+      capturesTablette: captures.filter((x: any) => x.format === 'TABLET').map((x: any) => x.url),
+      videoUrlTablette: r.video_url_tablette ?? null,
       similaires: similaires.map((x: any) => this.resume(x)),
       videoUrl: r.video_url ?? null,
       hashtags: r.hashtags ?? [],

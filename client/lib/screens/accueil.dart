@@ -2,10 +2,13 @@ import 'package:flutter/material.dart';
 import '../api.dart';
 import '../main.dart';
 import '../theme.dart';
+import '../widgets/coeur_chargement.dart';
 import '../adaptive.dart';
 import '../widgets/marque.dart';
 import '../widgets/image_api.dart';
 import '../widgets/carrousel_promos.dart';
+import '../widgets/barre_navigation.dart';
+import 'jeux.dart';
 import 'recherche.dart';
 import 'connexion.dart';
 import 'fiche.dart';
@@ -86,7 +89,7 @@ class _AccueilState extends State<Accueil> {
         if (!session.connecte) { connexion(); return; }
       }
       if (i == 1) {
-        Navigator.of(context).push(MaterialPageRoute(builder: (_) => const Recherche()));
+        Navigator.of(context).push(MaterialPageRoute(builder: (_) => const Jeux()));
       } else if (i == 2) {
         Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MesApplis()));
       } else if (i == 3) {
@@ -103,64 +106,84 @@ class _AccueilState extends State<Accueil> {
               ? 136.0
               : 124.0;
 
-      final contenu = RefreshIndicator(
+      final entete = Padding(
+        padding: const EdgeInsets.only(right: 24),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(moment.toUpperCase(), style: etichete.copyWith(color: Encre.gris)),
+                const SizedBox(height: 4),
+                Text(nom == null ? moment : '$moment, $nom',
+                    style: titre(26, couleur: texte)),
+              ]),
+            ),
+            if (session.connecte)
+              IconButton(
+                tooltip: 'Notifications',
+                icon: const Icon(Icons.notifications_none, size: 22),
+                onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const Notifications())),
+              )
+            else
+              TextButton(
+                onPressed: connexion,
+                child: Text('Se connecter',
+                    style: corps(12, poids: FontWeight.w500, couleur: texte)),
+              ),
+            const SizedBox(width: 4),
+            const Marque('motema', taille: 34, rayon: 17),
+          ],
+        ),
+      );
+
+      final recherche = Padding(
+        padding: const EdgeInsets.only(right: 24),
+        child: GestureDetector(
+          onTap: () => Navigator.of(context)
+              .push(MaterialPageRoute(builder: (_) => const Recherche())),
+          child: Container(
+            height: 52,
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            decoration: BoxDecoration(
+              color: sombre ? Encre.papierSombre : Colors.white,
+              border: Border.all(color: Encre.trait),
+              borderRadius: BorderRadius.circular(14),
+              boxShadow: sombre
+                  ? null
+                  : const [
+                      BoxShadow(color: Color(0x0D0A1020), blurRadius: 12, offset: Offset(0, 3)),
+                    ],
+            ),
+            child: Row(children: [
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: Encre.nuit,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Icon(Icons.search, size: 18, color: Colors.white),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text('Rechercher une application, un jeu',
+                    style: corps(13, couleur: Encre.gris)),
+              ),
+              Text('Recherche',
+                  style: corps(11, poids: FontWeight.w500,
+                      couleur: sombre ? const Color(0xFF93AEF5) : const Color(0xFF17368F))),
+              const SizedBox(width: 8),
+            ]),
+          ),
+        ),
+      );
+
+      final liste = RefreshIndicator(
         onRefresh: _charger,
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(24, 8, 0, 24),
+          padding: const EdgeInsets.fromLTRB(24, 0, 0, 24),
           children: [
-            Padding(
-              padding: const EdgeInsets.only(right: 24),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(moment.toUpperCase(), style: etichete.copyWith(color: Encre.gris)),
-                      const SizedBox(height: 4),
-                      Text(nom == null ? moment : '$moment, $nom',
-                          style: titre(26, couleur: texte)),
-                    ]),
-                  ),
-                  if (session.connecte)
-                    IconButton(
-                      tooltip: 'Notifications',
-                      icon: const Icon(Icons.notifications_none, size: 22),
-                      onPressed: () => Navigator.of(context).push(
-                          MaterialPageRoute(builder: (_) => const Notifications())),
-                    )
-                  else
-                    TextButton(
-                      onPressed: connexion,
-                      child: Text('Se connecter',
-                          style: corps(12, poids: FontWeight.w500, couleur: texte)),
-                    ),
-                  const SizedBox(width: 4),
-                  const Marque('motema', taille: 34, rayon: 17),
-                ],
-              ),
-            ),
-            const SizedBox(height: 16),
-            Padding(
-              padding: const EdgeInsets.only(right: 24),
-              child: GestureDetector(
-                onTap: () => Navigator.of(context)
-                    .push(MaterialPageRoute(builder: (_) => const Recherche())),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                  decoration: BoxDecoration(
-                    color: sombre ? Encre.papierSombre : Colors.white,
-                    border: Border.all(color: Encre.trait),
-                    borderRadius: BorderRadius.circular(11),
-                  ),
-                  child: Row(children: [
-                    Icon(Icons.search, size: 18, color: Encre.gris),
-                    const SizedBox(width: 8),
-                    Text('Rechercher une application, un jeu',
-                        style: corps(12.5, couleur: Encre.gris)),
-                  ]),
-                ),
-              ),
-            ),
-            const SizedBox(height: 8),
             if (_promotions.isNotEmpty) ...[
               CarrouselPromos(api: session.api, promotions: _promotions),
               const SizedBox(height: 18),
@@ -181,7 +204,7 @@ class _AccueilState extends State<Accueil> {
             else if (_sections == null)
               const Padding(
                 padding: EdgeInsets.only(top: 60),
-                child: Center(child: CircularProgressIndicator()),
+                child: CoeurChargement(),
               )
             else ...[
               if (_recommandes.isNotEmpty) ...[
@@ -239,6 +262,14 @@ class _AccueilState extends State<Accueil> {
         ),
       );
 
+      final contenu = Column(children: [
+        entete,
+        const SizedBox(height: 12),
+        recherche,
+        const SizedBox(height: 10),
+        Expanded(child: liste),
+      ]);
+
       final centre = Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 1200),
@@ -248,18 +279,8 @@ class _AccueilState extends State<Accueil> {
 
       if (!rail) {
         return Scaffold(
-          bottomNavigationBar: NavigationBar(
-            backgroundColor: sombre ? Encre.papierSombre : Colors.white,
-            indicatorColor: sombre ? const Color(0xFF1B2940) : Encre.fond,
-            selectedIndex: 0,
-            onDestinationSelected: aller,
-            destinations: const [
-              NavigationDestination(icon: Icon(Icons.home_outlined), label: 'Accueil'),
-              NavigationDestination(icon: Icon(Icons.search), label: 'Recherche'),
-              NavigationDestination(icon: Icon(Icons.download_outlined), label: 'À moi'),
-              NavigationDestination(icon: Icon(Icons.person_outline), label: 'Profil'),
-            ],
-          ),
+          bottomNavigationBar:
+              BarreNavigation(index: 0, onSelected: aller),
           body: SafeArea(child: centre),
         );
       }
@@ -280,10 +301,10 @@ class _AccueilState extends State<Accueil> {
                 child: Marque('motema', taille: 34, rayon: 17),
               ),
               destinations: const [
-                NavigationRailDestination(icon: Icon(Icons.home_outlined), label: Text('Accueil')),
-                NavigationRailDestination(icon: Icon(Icons.search), label: Text('Recherche')),
-                NavigationRailDestination(icon: Icon(Icons.download_outlined), label: Text('À moi')),
-                NavigationRailDestination(icon: Icon(Icons.person_outline), label: Text('Profil')),
+                NavigationRailDestination(icon: Icon(Icons.home_rounded), label: Text('Accueil')),
+                NavigationRailDestination(icon: Icon(Icons.sports_esports_rounded), label: Text('Jeux')),
+                NavigationRailDestination(icon: Icon(Icons.download_rounded), label: Text('À moi')),
+                NavigationRailDestination(icon: Icon(Icons.person_rounded), label: Text('Profil')),
               ],
             ),
             VerticalDivider(width: 1, color: Encre.trait),

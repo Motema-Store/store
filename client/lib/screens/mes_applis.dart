@@ -1,8 +1,12 @@
 import 'package:flutter/material.dart';
+
 import '../api.dart';
+import '../installation.dart';
+import '../installation_model.dart';
 import '../main.dart';
 import '../theme.dart';
-import '../widgets/marque.dart';
+import '../widgets/coeur_chargement.dart';
+import '../widgets/image_api.dart';
 import 'fiche.dart';
 
 class MesApplis extends StatefulWidget {
@@ -12,87 +16,254 @@ class MesApplis extends StatefulWidget {
 }
 
 class _MesApplisState extends State<MesApplis> {
-  List<Map<String, dynamic>>? _liste;
+  List<Map<String, dynamic>>? _store;
+  List<AppInstallee>? _installees;
+  List<Map<String, dynamic>>? _historique;
+  bool _android = false;
   String? _erreur;
 
   @override
   void initState() {
     super.initState();
-    // Après la première image : dependOnInheritedWidget est interdit avant.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _charger();
     });
   }
 
   Future<void> _charger() async {
+    final session = SessionScope.of(context);
     try {
-      final l = await SessionScope.of(context).api.telechargements();
-      setState(() => _liste = l);
+      final store = await session.api.applications();
+      final histo = await session.api.telechargements();
+      final installees = await Installation.installed();
+      final dispo = await Installation.disponible();
+      if (!mounted) return;
+      setState(() {
+        _store = store;
+        _historique = histo;
+        _installees = installees;
+        _android = dispo;
+        _erreur = null;
+      });
     } on ApiException catch (e) {
-      setState(() => _erreur = e.message);
+      if (mounted) setState(() => _erreur = e.message);
     } catch (_) {
-      setState(() => _erreur = 'Historique indisponible.');
+      if (mounted) setState(() => _erreur = 'Applications indisponibles.');
     }
+  }
+
+  List<Map<String, dynamic>> get _liees {
+    final parPaquet = {
+      for (final a in _store ?? const <Map<String, dynamic>>[])
+        a['packageName'] as String?: a
+    };
+    final liste = <Map<String, dynamic>>[];
+    for (final i in _installees ?? const <AppInstallee>[]) {
+      final app = parPaquet[i.packageName];
+      if (app != null) liste.add({'app': app, 'installee': i});
+    }
+    liste.sort((a, b) => (a['app']['nom'] as String).compareTo(b['app']['nom'] as String));
+    return liste;
+  }
+
+  bool _maj(Map<String, dynamic> e) {
+    final app = e['app'] as Map<String, dynamic>;
+    final inst = e['installee'] as AppInstallee;
+    return (app['versionCode'] as num? ?? 0) > inst.versionCode;
+  }
+
+  Future<void> _desinstaller(Map<String, dynamic> e) async {
+    final app = e['app'] as Map<String, dynamic>;
+    final nom = app['nom'] as String? ?? 'cette application';
+    final confirme = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Désinstaller ?'),
+        content: Text('$nom sera retirée de cet appareil.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Annuler')),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Désinstaller')),
+        ],
+      ),
+    );
+    if (confirme != true) return;
+    await Installation.uninstall((e['installee'] as AppInstallee).packageName);
+    await Future<void>.delayed(const Duration(seconds: 1));
+    await _charger();
   }
 
   @override
   Widget build(BuildContext context) {
     final sombre = Theme.of(context).brightness == Brightness.dark;
     final texte = sombre ? Encre.texteSombre : Encre.nuit;
+    final liees = _liees;
+    final misesAJour = liees.where(_maj).toList();
+    final installees = liees.where((e) => !_maj(e)).toList();
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Mes téléchargements')),
+      appBar: AppBar(title: const Text('Mes applications')),
       body: _erreur != null
-          ? Center(child: Text(_erreur!, style: corps(12.5, couleur: Encre.echec)))
-          : _liste == null
-              ? const Center(child: CircularProgressIndicator())
-              : _liste!.isEmpty
-                  ? Center(
-                      child: Padding(
-                        padding: const EdgeInsets.all(32),
-                        child: Column(mainAxisSize: MainAxisSize.min, children: [
-                          Text('Aucun téléchargement', style: titre(20, couleur: texte)),
-                          const SizedBox(height: 8),
-                          Text(
-                            'Les paquets que vous téléchargez apparaissent ici, '
-                            'avec leur date et leur taille.',
-                            textAlign: TextAlign.center,
-                            style: corps(12.5, couleur: Encre.gris, h: 1.55),
+          ? Center(
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                Text(_erreur!, style: corps(12.5, couleur: Encre.echec)),
+                TextButton(onPressed: _charger, child: const Text('Réessayer')),
+              ]),
+            )
+          : _store == null
+              ? const CoeurChargement(message: 'Lecture des applications…')
+              : RefreshIndicator(
+                  onRefresh: _charger,
+                  child: ListView(
+                    padding: const EdgeInsets.fromLTRB(24, 12, 24, 32),
+                    children: [
+                      if (!_android)
+                        Container(
+                          padding: const EdgeInsets.all(14),
+                          margin: const EdgeInsets.only(bottom: 20),
+                          decoration: BoxDecoration(
+                            color: Encre.fond,
+                            borderRadius: BorderRadius.circular(12),
                           ),
-                        ]),
-                      ),
-                    )
-                  : RefreshIndicator(
-                      onRefresh: _charger,
-                      child: ListView.separated(
-                        padding: const EdgeInsets.symmetric(horizontal: 24),
-                        itemCount: _liste!.length,
-                        separatorBuilder: (_, __) => const Divider(height: 1),
-                        itemBuilder: (context, i) {
-                          final t = _liste![i];
-                          final app = (t['application'] as Map?)?.cast<String, dynamic>() ?? {};
-                          final quand = DateTime.tryParse(t['horodatage'] as String? ?? '')?.toLocal();
-                          final date = quand == null ? '' : '${quand.day.toString().padLeft(2, '0')}/'
-                              '${quand.month.toString().padLeft(2, '0')}/${quand.year}';
-                          return ListTile(
-                            contentPadding: EdgeInsets.zero,
-                            leading: Marque(app['nom'] as String? ?? '?', taille: 44, rayon: 11),
-                            title: Text(app['nom'] as String? ?? '',
-                                style: corps(13.5, poids: FontWeight.w500, couleur: texte)),
-                            subtitle: Text(
-                              '$date · ${((t['octets'] as num?) ?? 0) ~/ (1024 * 1024)} Mo',
-                              style: corps(11.5, couleur: Encre.gris),
+                          child: Row(children: [
+                            const Icon(Icons.phone_android_rounded, size: 20),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                'La gestion des applications installées est disponible sur Android. '
+                                'Sur le web, l’historique des téléchargements reste visible.',
+                                style: corps(12, couleur: Encre.gris),
+                              ),
                             ),
-                            trailing: const Icon(Icons.chevron_right, size: 18),
-                            onTap: app['slug'] == null
-                                ? null
-                                : () => Navigator.of(context).push(MaterialPageRoute(
-                                      builder: (_) => Fiche(slug: app['slug'] as String),
-                                    )),
-                          );
-                        },
-                      ),
-                    ),
+                          ]),
+                        ),
+                      if (misesAJour.isNotEmpty) ...[
+                        _Titre(texte: 'Mises à jour', nombre: misesAJour.length),
+                        for (final e in misesAJour) _carte(e, texte, sombre, maj: true),
+                        const SizedBox(height: 16),
+                      ],
+                      _Titre(texte: 'Installées', nombre: installees.length),
+                      if (installees.isEmpty)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          child: Text('Aucune application Motema installée pour l’instant.',
+                              style: corps(12, couleur: Encre.gris)),
+                        )
+                      else
+                        for (final e in installees) _carte(e, texte, sombre),
+                      const SizedBox(height: 24),
+                      _Titre(texte: 'Téléchargements', nombre: _historique?.length ?? 0),
+                      if ((_historique ?? const []).isEmpty)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          child: Text('Aucun téléchargement enregistré.',
+                              style: corps(12, couleur: Encre.gris)),
+                        )
+                      else
+                        for (final t in _historique!) _ligneHistorique(t, texte),
+                    ],
+                  ),
+                ),
+    );
+  }
+
+  Widget _carte(Map<String, dynamic> e, Color texte, bool sombre, {bool maj = false}) {
+    final app = e['app'] as Map<String, dynamic>;
+    final inst = e['installee'] as AppInstallee;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: sombre ? Encre.papierSombre : Colors.white,
+        border: Border.all(color: maj ? Encre.traitFort : Encre.trait),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(children: [
+        LogoApp(
+          api: SessionScope.of(context).api,
+          nom: app['nom'] as String? ?? '',
+          url: app['iconeUrl'] as String?,
+          taille: 48,
+          rayon: 11,
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(app['nom'] as String? ?? '',
+                style: corps(13.5, poids: FontWeight.w600, couleur: texte)),
+            const SizedBox(height: 2),
+            Text(
+              maj
+                  ? 'Version ${inst.versionName} · ${app['versionNom']} disponible'
+                  : 'Version ${inst.versionName}',
+              style: corps(11, couleur: maj ? const Color(0xFF17368F) : Encre.gris),
+            ),
+          ]),
+        ),
+        IconButton(
+          tooltip: 'Ouvrir',
+          icon: const Icon(Icons.open_in_new_rounded, size: 19),
+          onPressed: () => Installation.open(inst.packageName),
+        ),
+        if (maj)
+          IconButton(
+            tooltip: 'Mettre à jour',
+            icon: const Icon(Icons.system_update_alt_rounded, size: 20),
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                builder: (_) => Fiche(slug: app['slug'] as String))),
+          ),
+        IconButton(
+          tooltip: 'Désinstaller',
+          icon: const Icon(Icons.delete_outline_rounded, size: 20),
+          onPressed: () => _desinstaller(e),
+        ),
+      ]),
+    );
+  }
+
+  Widget _ligneHistorique(Map<String, dynamic> t, Color texte) {
+    final app = (t['application'] as Map?)?.cast<String, dynamic>() ?? {};
+    final quand = DateTime.tryParse(t['horodatage'] as String? ?? '')?.toLocal();
+    final date = quand == null
+        ? ''
+        : '${quand.day.toString().padLeft(2, '0')}/'
+            '${quand.month.toString().padLeft(2, '0')}/${quand.year}';
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      leading: const Icon(Icons.history_rounded, size: 20),
+      title: Text(app['nom'] as String? ?? '',
+          style: corps(13, couleur: texte)),
+      subtitle: Text(
+        '$date · ${((t['octets'] as num?) ?? 0) ~/ (1024 * 1024)} Mo',
+        style: corps(11, couleur: Encre.gris),
+      ),
+      trailing: app['slug'] == null
+          ? null
+          : const Icon(Icons.chevron_right_rounded, size: 18),
+      onTap: app['slug'] == null
+          ? null
+          : () => Navigator.of(context).push(MaterialPageRoute(
+                builder: (_) => Fiche(slug: app['slug'] as String),
+              )),
+    );
+  }
+}
+
+class _Titre extends StatelessWidget {
+  const _Titre({required this.texte, required this.nombre});
+  final String texte;
+  final int nombre;
+
+  @override
+  Widget build(BuildContext context) {
+    final texteCouleur =
+        Theme.of(context).brightness == Brightness.dark ? Encre.texteSombre : Encre.nuit;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Row(children: [
+        Text(texte, style: titre(20, couleur: texteCouleur)),
+        const SizedBox(width: 8),
+        Text('$nombre', style: corps(11, couleur: Encre.gris)),
+      ]),
     );
   }
 }

@@ -7,6 +7,8 @@ import 'package:http/http.dart' as http;
 import '../api.dart';
 import '../main.dart';
 import '../theme.dart';
+import '../installation.dart';
+import '../widgets/coeur_chargement.dart';
 import '../widgets/marque.dart';
 
 class Telechargements extends StatefulWidget {
@@ -34,6 +36,7 @@ class _TelechargementsState extends State<Telechargements> {
   int _total = 0;
   bool? _verifie;
   bool _enregistre = false;
+  String? _chemin;
 
   @override
   void initState() {
@@ -108,11 +111,13 @@ class _TelechargementsState extends State<Telechargements> {
       });
 
       if (bon) {
+        final chemin = await Installation.sauver(
+            '${widget.nom}-${widget.versionId}', octets);
         final appareil = await session.appareil();
         await session.api.enregistrerTelechargement(
           widget.versionId, appareil, octets.length,
         );
-        if (mounted) setState(() => _enregistre = true);
+        if (mounted) setState(() { _enregistre = true; _chemin = chemin; });
       }
     } on ApiException catch (e) {
       debugPrint('DL: erreur API ${e.message}');
@@ -143,7 +148,7 @@ class _TelechargementsState extends State<Telechargements> {
                 TextButton(onPressed: _charger, child: const Text('Réessayer')),
               ])
             : b == null
-                ? const Center(child: CircularProgressIndicator())
+                ? const CoeurChargement()
                 : ListView(children: [
                     Align(
                       alignment: Alignment.centerLeft,
@@ -200,7 +205,7 @@ class _TelechargementsState extends State<Telechargements> {
                       ]),
                     ),
                     const SizedBox(height: 16),
-                    if (_verifie == true)
+                    if (_verifie == true) ...[
                       Row(children: [
                         const Icon(Icons.check_circle_outline, size: 18, color: Encre.ok),
                         const SizedBox(width: 8),
@@ -212,8 +217,35 @@ class _TelechargementsState extends State<Telechargements> {
                             style: corps(12, couleur: Encre.ok),
                           ),
                         ),
-                      ])
-                    else
+                      ]),
+                      if (_chemin != null) ...[
+                        const SizedBox(height: 16),
+                        SizedBox(
+                          width: double.infinity,
+                          child: FilledButton.icon(
+                            onPressed: () async {
+                              final ok = await Installation.install(_chemin!);
+                              if (!ok && context.mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                                  content: Text('Installation disponible sur Android uniquement.'),
+                                ));
+                              }
+                            },
+                            style: FilledButton.styleFrom(
+                              backgroundColor: texte,
+                              padding: const EdgeInsets.symmetric(vertical: 16),
+                              shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(8)),
+                            ),
+                            icon: Icon(Icons.install_mobile_rounded, size: 20,
+                                color: sombre ? Encre.nuit : Colors.white),
+                            label: Text('Installer maintenant',
+                                style: corps(13.5, poids: FontWeight.w500,
+                                    couleur: sombre ? Encre.nuit : Colors.white)),
+                          ),
+                        ),
+                      ],
+                    ] else
                       SizedBox(
                         width: double.infinity,
                         child: FilledButton(
@@ -232,9 +264,8 @@ class _TelechargementsState extends State<Telechargements> {
                       ),
                     const SizedBox(height: 16),
                     Text(
-                      'Limite assumée : cette version ne déclenche pas encore '
-                      'l’installation. Le canal natif Kotlin (PackageInstaller) reste à '
-                      'brancher, et le build Android exige un JDK absent de cette machine.',
+                      'L’installation ouvre le programme Android. Autorisez les applications '
+                      'inconnues pour Motema Store si le système le demande.',
                       style: corps(11.5, couleur: Encre.gris, h: 1.5),
                     ),
                   ]),

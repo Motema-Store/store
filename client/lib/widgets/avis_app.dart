@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../api.dart';
 import '../theme.dart';
+import '../widgets/coeur_chargement.dart';
 
 const _rougeCoeur = Color(0xFFB83A3A);
 
@@ -95,6 +96,7 @@ class _AvisAppState extends State<AvisApp> {
   int _note = 0;
   String? _repondreA;
   String _repondreNom = '';
+  bool _tout = false;
 
   @override
   void initState() {
@@ -201,14 +203,16 @@ class _AvisAppState extends State<AvisApp> {
               const SizedBox(height: 10),
               Align(
                 alignment: Alignment.centerRight,
-                child: FilledButton(
+                child: FilledButton.icon(
                   onPressed: _note == 0 || _envoi ? null : () => _publier(),
                   style: FilledButton.styleFrom(
                     backgroundColor: texte,
                     padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+                    elevation: 1,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                   ),
-                  child: Text(_envoi ? 'Publication…' : 'Publier mon avis',
+                  icon: const Icon(Icons.send_rounded, size: 16),
+                  label: Text(_envoi ? 'Publication…' : 'Publier mon avis',
                       style: corps(12, poids: FontWeight.w500,
                           couleur: sombre ? Encre.nuit : Colors.white)),
                 ),
@@ -262,7 +266,7 @@ class _AvisAppState extends State<AvisApp> {
                   child: const Text('Annuler'),
                 ),
                 const SizedBox(width: 8),
-                FilledButton(
+                FilledButton.icon(
                   onPressed: _envoi || _reponse.text.trim().isEmpty
                       ? null
                       : () => _publier(parentId: _repondreA),
@@ -270,7 +274,8 @@ class _AvisAppState extends State<AvisApp> {
                     backgroundColor: texte,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                   ),
-                  child: Text(_envoi ? 'Envoi…' : 'Répondre',
+                  icon: const Icon(Icons.reply_rounded, size: 16),
+                  label: Text(_envoi ? 'Envoi…' : 'Répondre',
                       style: corps(12, poids: FontWeight.w500,
                           couleur: sombre ? Encre.nuit : Colors.white)),
                 ),
@@ -282,7 +287,7 @@ class _AvisAppState extends State<AvisApp> {
         if (_charge)
           const Padding(
             padding: EdgeInsets.symmetric(vertical: 20),
-            child: Center(child: CircularProgressIndicator()),
+            child: CoeurChargement(),
           )
         else if (avis.isEmpty)
           Padding(
@@ -290,8 +295,8 @@ class _AvisAppState extends State<AvisApp> {
             child: Text('Aucun avis pour l’instant. Soyez le premier.',
                 style: corps(12, couleur: Encre.gris)),
           )
-        else
-          for (final fil in avis) _FilAvis(
+        else ...[
+          for (final fil in (_tout ? avis : avis.take(3))) _FilAvis(
             noeud: fil as Map<String, dynamic>,
             niveau: 0,
             quand: _quand,
@@ -301,6 +306,17 @@ class _AvisAppState extends State<AvisApp> {
               _repondreA = id; _repondreNom = nom; _reponse.clear();
             }),
           ),
+          if (avis.length > 3)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: () => setState(() => _tout = !_tout),
+                icon: Icon(_tout ? Icons.expand_less : Icons.expand_more, size: 18),
+                label: Text(_tout ? 'Voir moins' : 'Voir plus (${avis.length - 3})',
+                    style: corps(12, poids: FontWeight.w500)),
+              ),
+            ),
+        ],
       ]),
     );
   }

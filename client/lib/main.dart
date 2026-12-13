@@ -5,6 +5,7 @@ import 'api.dart';
 import 'session.dart';
 import 'theme.dart';
 import 'screens/accueil.dart';
+import 'widgets/coeur_chargement.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -50,7 +51,7 @@ class _MotemaState extends State<Motema> {
           animation: widget.session,
           builder: (context, _) {
             if (!widget.session.pret) {
-              return const Scaffold(body: Center(child: CircularProgressIndicator()));
+              return const Scaffold(body: CoeurChargement(message: 'Ouverture du store…'));
             }
             return const Accueil();
           },
