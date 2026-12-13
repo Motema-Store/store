@@ -115,6 +115,12 @@ class _AccueilState extends State<Accueil> {
       if (i == 2 || i == 3) {
         if (!session.connecte) { connexion(); return; }
       }
+      if (i == 3 && !Reseau.enLigne.value) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Le profil nécessite une connexion.'),
+        ));
+        return;
+      }
       if (i == 1) {
         Navigator.of(context).push(MaterialPageRoute(builder: (_) => const Jeux()));
       } else if (i == 2) {

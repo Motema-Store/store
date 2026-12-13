@@ -271,10 +271,27 @@ class _FicheState extends State<Fiche> {
                     ],
                     if (urlVideo != null) ...[
                       const SizedBox(height: 24),
-                      ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 680),
-                        child: VideoInline(url: urlVideo),
-                      ),
+                      if (Reseau.enLigne.value)
+                        ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 680),
+                          child: VideoInline(url: urlVideo),
+                        )
+                      else
+                        Container(
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                            color: sombre ? Encre.papierSombre : Encre.fond,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Row(children: [
+                            const Icon(Icons.cloud_off_rounded, size: 18),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text('Vidéo de présentation disponible en ligne.',
+                                  style: corps(12, couleur: Encre.gris)),
+                            ),
+                          ]),
+                        ),
                     ],
                     if (captures.isNotEmpty) ...[
                       const SizedBox(height: 28),
