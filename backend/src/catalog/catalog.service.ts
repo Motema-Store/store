@@ -65,6 +65,7 @@ export class CatalogService {
       misAJourLe: r.maj_le,
       note: Number(r.avis_note ?? 0),
       nombreAvis: Number(r.avis_nombre ?? 0),
+      tags: r.hashtags ?? [],
     };
   }
 
@@ -138,7 +139,10 @@ export class CatalogService {
       query(`select s.id, s.libelle from application_secteur asx join secteur s on s.id = asx.secteur_id
              where asx.application_id = $1 order by s.ordre`, [r.id]),
       query(`${BASE} where a.statut = 'PUBLIEE' and a.id <> $1 and a.rubrique = $2
-             order by (a.categorie_id = $3) desc, a.maj_le desc, a.id desc limit 6`,
+             order by (select count(*) from jsonb_array_elements_text(a.hashtags) t
+                       where t in (select jsonb_array_elements_text(a2.hashtags)
+                                   from application a2 where a2.id = $1)) desc,
+                      (a.categorie_id = $3) desc, a.maj_le desc, a.id desc limit 6`,
             [r.id, r.rubrique, r.cat_id]),
     ]);
     return {
@@ -200,7 +204,8 @@ export class CatalogService {
     const limite = Math.min(Math.max(Number(f.limit ?? 20) || 20, 1), 100);
     const where = [
       `a.statut = 'PUBLIEE'`,
-      `(a.nom ilike $1 or a.slug ilike $1 or coalesce(a.resume,'') ilike $1 or e.nom_public ilike $1)`,
+      `(a.nom ilike $1 or a.slug ilike $1 or coalesce(a.resume,'') ilike $1 or e.nom_public ilike $1
+        or exists (select 1 from jsonb_array_elements_text(a.hashtags) h where h ilike $1))`,
     ];
     if (f.rubrique) {
       if (!['APPLICATION', 'JEU'].includes(f.rubrique)) throw validation({ rubrique: 'APPLICATION ou JEU.' });
@@ -216,7 +221,8 @@ export class CatalogService {
     // Aucun résultat littéral : on tente les trigrammes (fautes de frappe).
     const flou = [`a.statut = 'PUBLIEE'`,
       `(similarity(a.nom, $1) > 0.2 or similarity(coalesce(a.resume, ''), $1) > 0.15
-        or similarity(e.nom_public, $1) > 0.2 or a.nom % $1)`];
+        or similarity(e.nom_public, $1) > 0.2 or a.nom % $1
+        or exists (select 1 from jsonb_array_elements_text(a.hashtags) h where similarity(h, $1) > 0.3))`];
     if (f.rubrique) {
       if (!['APPLICATION', 'JEU'].includes(f.rubrique)) throw validation({ rubrique: 'APPLICATION ou JEU.' });
       flou.push(`a.rubrique = '${f.rubrique === 'JEU' ? 'JEU' : 'APPLICATION'}'`);

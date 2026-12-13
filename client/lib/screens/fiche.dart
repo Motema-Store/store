@@ -218,6 +218,21 @@ class _FicheState extends State<Fiche> {
                       child: Text(a['descriptionLongue'] as String? ?? '',
                           style: corps(14, couleur: Encre.encre2, h: 1.6)),
                     ),
+                    if ((a['tags'] as List?)?.isNotEmpty == true) ...[
+                      const SizedBox(height: 14),
+                      Wrap(spacing: 6, runSpacing: 6, children: [
+                        for (final t in (a['tags'] as List).take(8))
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                            decoration: BoxDecoration(
+                              color: sombre ? Encre.papierSombre : Encre.fond,
+                              border: Border.all(color: Encre.trait),
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Text('#$t', style: corps(10.5, couleur: Encre.gris)),
+                          ),
+                      ]),
+                    ],
                     if (urlVideo != null) ...[
                       const SizedBox(height: 24),
                       ConstrainedBox(

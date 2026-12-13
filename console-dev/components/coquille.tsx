@@ -75,8 +75,8 @@ export function Coquille({
         </div>
         <nav>
           <Link href="/" className={actif === 'tableau' ? 'on' : ''}><Icone nom="tableau" />Tableau de bord</Link>
-          <Link href="/apps/new" className={actif === 'apps' ? 'on' : ''}><Icone nom="apps" />Applications</Link>
-          <Link href="/#soumissions" className={actif === 'soumissions' ? 'on' : ''}><Icone nom="soumissions" />Soumissions</Link>
+          <Link href="/apps" className={actif === 'apps' ? 'on' : ''}><Icone nom="apps" />Applications</Link>
+          <Link href="/submissions" className={actif === 'soumissions' ? 'on' : ''}><Icone nom="soumissions" />Soumissions</Link>
           <Link href="/compte" className={actif === 'compte' ? 'on' : ''}><Icone nom="compte" />Profil éditeur</Link>
         </nav>
         <div className="foot">

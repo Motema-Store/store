@@ -59,9 +59,12 @@ class _AccueilState extends State<Accueil> {
     try {
       final favoris = await api.favoris();
       if (favoris.isEmpty) return;
+      final tags = (favoris.first['tags'] as List?) ?? const [];
       final rubrique = favoris.first['rubrique'] as String?;
-      if (rubrique == null) return;
-      final apps = await api.applications(rubrique: rubrique);
+      final apps = tags.isNotEmpty
+          ? await api.rechercher(tags.first as String)
+          : (rubrique == null ? <Map<String, dynamic>>[] : await api.applications(rubrique: rubrique));
+      if (apps.isEmpty) return;
       final ids = favoris.map((f) => f['id']).toSet();
       final liste = apps.where((a) => !ids.contains(a['id'])).take(6).toList();
       if (mounted) setState(() => _recommandes = liste);

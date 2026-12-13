@@ -150,6 +150,7 @@ export class DevService {
                       verifie: ed.statut_verification === 'VERIFIE' } : null,
       resume: a.resume,
       iconeUrl: a.icone_url,
+      tags: a.hashtags ?? [],
       versionNom: v?.version_name ?? null,
       tailleOctets: Number(v?.taille_octets ?? 0),
       misAJourLe: a.maj_le,
@@ -183,6 +184,7 @@ export class DevService {
         videoUrl: z.string().max(500).refine((v) => v.startsWith('http') || v.startsWith('/v1/assets/'), 'URL ou chemin /v1/assets attendu').optional(),
         captures: z.array(z.string().max(500).refine((v) => v.startsWith('http') || v.startsWith('/v1/assets/'), 'URL ou chemin /v1/assets attendu')).max(8).optional(),
         capturesTablette: z.array(z.string().max(500).refine((v) => v.startsWith('http') || v.startsWith('/v1/assets/'), 'URL ou chemin /v1/assets attendu')).max(8).optional(),
+        hashtags: z.array(z.string().max(24)).max(12).optional(),
         secteurs: z.array(z.string().uuid()).optional(),
       }),
       brut,
@@ -200,9 +202,9 @@ export class DevService {
       slug = `${base}-${n++}`;
     }
     const a = await one<any>(
-      `insert into application (editeur_id, package_name, nom, slug, rubrique, categorie_id, resume, icone_url, video_url, ram_min_mo, type_ecran, statut)
-       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,'BROUILLON') returning *`,
-      [editeurId, d.packageName, d.nom, slug, d.rubrique, d.categorieId, d.descriptionCourte ?? null, d.iconeUrl ?? null, d.videoUrl ?? null, d.ramMinMo ?? 2048, d.typeEcran ?? 'TOUS'],
+      `insert into application (editeur_id, package_name, nom, slug, rubrique, categorie_id, resume, icone_url, video_url, ram_min_mo, type_ecran, hashtags, statut)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12::jsonb,'BROUILLON') returning *`,
+      [editeurId, d.packageName, d.nom, slug, d.rubrique, d.categorieId, d.descriptionCourte ?? null, d.iconeUrl ?? null, d.videoUrl ?? null, d.ramMinMo ?? 2048, d.typeEcran ?? 'TOUS', JSON.stringify(d.hashtags ?? [])],
     );
     for (const s of d.secteurs ?? []) {
       await query(`insert into application_secteur (application_id, secteur_id) values ($1,$2)

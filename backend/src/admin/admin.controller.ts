@@ -77,6 +77,24 @@ export class AdminController {
     return this.admin.promouvoir(id, body, (req as any).compte);
   }
 
+  @Get('parametres')
+  @Roles('SUPER_ADMIN', 'ADMIN', 'CATALOGUE')
+  parametres() {
+    return this.admin.parametres();
+  }
+
+  @Post('categories')
+  @Roles('SUPER_ADMIN', 'ADMIN', 'CATALOGUE')
+  creerCategorie(@Req() req: Request, @Body() body: unknown) {
+    return this.admin.creerCategorie(body, (req as any).compte);
+  }
+
+  @Post('sectors')
+  @Roles('SUPER_ADMIN', 'ADMIN', 'CATALOGUE')
+  creerSecteur(@Req() req: Request, @Body() body: unknown) {
+    return this.admin.creerSecteur(body, (req as any).compte);
+  }
+
   @Get('catalog')
   @Roles('SUPER_ADMIN', 'ADMIN', 'CATALOGUE')
   catalogue(@Query('type') type?: string) {

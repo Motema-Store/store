@@ -17,6 +17,7 @@ export function FormulaireApp({ categories, secteurs }: { categories: Categorie[
   const [rubrique, setRubrique] = useState<'APPLICATION' | 'JEU'>('APPLICATION');
   const [categorieId, setCategorieId] = useState(categories[0]?.id ?? '');
   const [description, setDescription] = useState('');
+  const [tags, setTags] = useState('');
   const [icone, setIcone] = useState('');
   const [video, setVideo] = useState('');
   const [captures, setCaptures] = useState<string[]>([]);
@@ -63,6 +64,7 @@ export function FormulaireApp({ categories, secteurs }: { categories: Categorie[
         descriptionCourte: description || undefined,
         iconeUrl: icone.trim() || undefined,
         videoUrl: video.trim() || undefined,
+        hashtags: tags.split(',').map((x) => x.trim()).filter(Boolean).slice(0, 12),
         captures,
         capturesTablette,
         ramMinMo: Number(ram) || 2048,
@@ -144,6 +146,14 @@ export function FormulaireApp({ categories, secteurs }: { categories: Categorie[
             <input value={description} onChange={(e) => setDescription(e.target.value)} maxLength={80}
               placeholder="Facturation, devis et reçus pour les commerces." />
           </label>
+          <label className="full">
+            <span>Tags et mots-clés · séparés par des virgules</span>
+            <input value={tags} onChange={(e) => setTags(e.target.value)}
+              placeholder="facturation, devis, commerce, kinshasa" />
+            <div className="aide">
+              Ils servent à la recherche, aux applications similaires et aux recommandations. 12 tags maximum, 24 caractères chacun.
+            </div>
+          </label>
         </>
       )}
 
@@ -196,6 +206,7 @@ export function FormulaireApp({ categories, secteurs }: { categories: Categorie[
               <span>{(categorieId ? filtrees.find((c) => c.id === categorieId)?.libelle : null) ?? '—'}</span>
               <span>{captures.length} aperçu{captures.length > 1 ? 's' : ''} téléphone</span>
               <span>{capturesTablette.length} tablette</span>
+              <span>{tags.split(',').filter((x) => x.trim()).length} tags</span>
               <span>{icone ? 'logo fourni' : 'sans logo'}</span>
               <span>{video ? 'vidéo fournie' : 'sans vidéo'}</span>
               <span>{choisis.length} secteur{choisis.length > 1 ? 's' : ''}</span>

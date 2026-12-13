@@ -32,7 +32,7 @@ export default async function TableauDeBord() {
             {listeApps.length} application{listeApps.length > 1 ? 's' : ''}</p>
         </div>
         <div className="actions">
-          <Link className="btn" href="/apps/new">Nouvelle application</Link>
+          <Link className="btn icon" href="/apps/new" aria-label="Nouvelle application" title="Nouvelle application"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg></Link>
         </div>
       </div>
 

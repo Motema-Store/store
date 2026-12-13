@@ -16,6 +16,7 @@ const ICONES: Record<string, React.ReactNode> = {
   utilisateurs: <><circle cx="12" cy="8" r="4.2" /><path d="M4.6 21c1.2-4 3.9-6 7.4-6s6.2 2 7.4 6" /></>,
   journal: <><path d="M6.5 3h7l4.5 4.5V21h-11.5z" /><path d="M13.5 3v4.5H18" /></>,
   promotions: <><path d="M4 9v6h4l5 4V5L8 9H4Z" /><path d="M17 9a4 4 0 0 1 0 6" /></>,
+  parametres: <><circle cx="12" cy="12" r="3" /><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M18.5 5.5l-1.7 1.7M7.2 16.8l-1.7 1.7" /></>,
   soleil: <><circle cx="12" cy="12" r="4" /><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.2 5.2l1.4 1.4M17.4 17.4l1.4 1.4M18.8 5.2l-1.4 1.4M6.6 17.4l-1.4 1.4" /></>,
   lune: <path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z" />,
 };
@@ -36,6 +37,7 @@ const LIENS: Array<[string, string, string]> = [
   ['/signalements', 'signalements', 'Signalements'],
   ['/utilisateurs', 'utilisateurs', 'Utilisateurs'],
   ['/journal', 'journal', 'Journal d’audit'],
+  ['/parametres', 'parametres', 'Paramètres'],
 ];
 
 export function Coquille({ compte, actif, children }: {
@@ -78,7 +80,11 @@ export function Coquille({ compte, actif, children }: {
         </svg>
         Menu
       </button>
+      <div className={menuOuvert ? 'voile visible' : 'voile'} onClick={() => setMenuOuvert(false)} aria-hidden="true" />
       <aside id="nav-principal" className={menuOuvert ? 'side ouvert' : 'side'}>
+        <button className="fermer-menu" onClick={() => setMenuOuvert(false)} aria-label="Fermer le menu">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+        </button>
         <div className="brand">
           <span className="glyph">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"

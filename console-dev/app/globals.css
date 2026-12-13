@@ -456,3 +456,7 @@ textarea { resize: vertical; line-height: 1.55; min-height: 96px; }
 .choix-carte.actif { border-color: var(--ink); background: var(--tint); box-shadow: 0 0 0 3px rgba(23,54,143,.10); }
 .choix-carte svg { color: var(--accent); margin-bottom: 4px; }
 @media (max-width: 480px) { .choix-rubrique { grid-template-columns: 1fr; } }
+
+.btn.icon { width: 40px; padding: 0; justify-content: center; }
+.app-cell { display: inline-flex; align-items: center; gap: 10px; }
+.app-mini { width: 30px; height: 30px; border-radius: 8px; background: var(--ink); color: var(--bg); display: inline-flex; align-items: center; justify-content: center; font-family: var(--serif); font-size: 14px; }

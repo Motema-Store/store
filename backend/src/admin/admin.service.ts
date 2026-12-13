@@ -252,6 +252,73 @@ export class AdminService {
     return { id, nom: a.nom, rang: d.rang, jusqua: d.jusqua };
   }
 
+
+  async parametres() {
+    const [cats, secteurs, selections] = await Promise.all([
+      query(`select c.id, c.libelle, c.rubrique, c.parent_id, c.ordre,
+                    (select count(*) from application a where a.categorie_id = c.id) as n
+             from categorie c order by c.rubrique, c.ordre, c.libelle`),
+      query(`select s.id, s.libelle, s.actif, s.ordre,
+                    (select count(*) from application_secteur x where x.secteur_id = s.id) as n
+             from secteur s order by s.ordre, s.libelle`),
+      query(`select s.id, s.libelle, s.ordre,
+                    (select count(*) from selection_application x where x.selection_id = s.id) as n
+             from selection s order by s.ordre, s.libelle`),
+    ]);
+    return {
+      categories: cats.map((c: any) => ({
+        id: c.id, libelle: c.libelle, rubrique: c.rubrique, parentId: c.parent_id,
+        ordre: c.ordre, nombreApplications: Number(c.n),
+      })),
+      secteurs: secteurs.map((s: any) => ({
+        id: s.id, libelle: s.libelle, actif: s.actif, ordre: s.ordre,
+        nombreApplications: Number(s.n),
+      })),
+      selections: selections.map((s: any) => ({
+        id: s.id, libelle: s.libelle, ordre: s.ordre, nombreApplications: Number(s.n),
+      })),
+      systeme: {
+        environnement: process.env.NODE_ENV ?? 'development',
+        versionApi: '1.0.0',
+        stockageMaxMo: 2048,
+        otpParJour: 10,
+        otpEssais: 5,
+        promotionsMax: 10,
+      },
+    };
+  }
+
+  async creerCategorie(brut: unknown, compte: any) {
+    const d = parse(z.object({
+      libelle: z.string().trim().min(2).max(60),
+      rubrique: z.enum(['APPLICATION', 'JEU']),
+      parentId: z.string().uuid().nullable().optional(),
+    }), brut);
+    const ordre = await one<{ n: string }>(`select coalesce(max(ordre), 0) + 10 as n from categorie`);
+    const r = await one(
+      `insert into categorie (libelle, rubrique, parent_id, ordre) values ($1,$2,$3,$4) returning id`,
+      [d.libelle, d.rubrique, d.parentId ?? null, Number(ordre?.n ?? 0)],
+    );
+    await journaliser(this.acteur(compte), 'categorie.creer', 'categorie', r!.id, d);
+    return { id: r!.id, ...d };
+  }
+
+  async creerSecteur(brut: unknown, compte: any) {
+    const d = parse(z.object({ libelle: z.string().trim().min(2).max(60) }), brut);
+    try {
+      const ordre = await one<{ n: string }>(`select coalesce(max(ordre), 0) + 10 as n from secteur`);
+      const r = await one(
+        `insert into secteur (libelle, ordre) values ($1,$2) returning id`,
+        [d.libelle, Number(ordre?.n ?? 0)],
+      );
+      await journaliser(this.acteur(compte), 'secteur.creer', 'secteur', r!.id, d);
+      return { id: r!.id, libelle: d.libelle };
+    } catch (e: any) {
+      if (e?.code === '23505') throw new ApiError(409, 'SECTEUR_EXISTE', 'Secteur déjà présent', 'Ce libellé existe déjà.');
+      throw e;
+    }
+  }
+
   async catalogue(type?: string) {
     const data: any[] = [];
     if (!type || type === 'CATEGORIE') {
