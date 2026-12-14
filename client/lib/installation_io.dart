@@ -53,6 +53,24 @@ class Installation {
     }
   }
 
+  static Future<bool> peutInstaller() async {
+    if (!Platform.isAndroid) return false;
+    try {
+      return await _canal.invokeMethod<bool>('peutInstaller') ?? false;
+    } catch (_) {
+      return true;
+    }
+  }
+
+  static Future<bool> autoriserInstallation() async {
+    if (!Platform.isAndroid) return false;
+    try {
+      return await _canal.invokeMethod<bool>('autoriserInstallation') ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
   static Future<bool> install(String chemin) async {
     if (!Platform.isAndroid) return false;
     try {

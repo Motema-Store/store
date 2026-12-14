@@ -69,6 +69,10 @@ recette/      plan de recette et 106 cas
 
 Un écran de chargement HTML (cœur Motema, nom, barre) est affiché avant le premier rendu Flutter et retiré sur `flutter-first-frame`. Il évite la page blanche pendant le téléchargement de CanvasKit et des assets.
 
+## Installation Android
+
+Le bouton Installer ouvre la page de téléchargement : le paquet démarre automatiquement, l’empreinte SHA-256 est vérifiée, puis le programme d’installation Android est ouvert automatiquement. Si Android exige l’autorisation « installer des applications inconnues », un bouton ouvre le réglage correspondant et l’installation reprend au retour dans l’application.
+
 ## Hors connexion
 
 Le client garde en cache l’accueil, les fiches déjà ouvertes et l’historique des téléchargements. Sans réseau, les applications installées restent accessibles (ouvrir/désinstaller), les actions serveur sont désactivées et un bandeau « Mode hors ligne » propose de réessayer. Sur le web, le mode hors ligne nécessite HTTPS et le service worker ; en HTTP simple, un rechargement sans réseau ne peut pas être servi.

@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart' as crypto;
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
@@ -27,7 +28,7 @@ class Telechargements extends StatefulWidget {
   State<Telechargements> createState() => _TelechargementsState();
 }
 
-class _TelechargementsState extends State<Telechargements> {
+class _TelechargementsState extends State<Telechargements> with WidgetsBindingObserver {
   Map<String, dynamic>? _billet;
   String? _erreur;
 
@@ -37,14 +38,31 @@ class _TelechargementsState extends State<Telechargements> {
   bool? _verifie;
   bool _enregistre = false;
   String? _chemin;
+  bool _autorisationRequise = false;
+  bool _installLance = false;
+  String? _messageInstall;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     // Après la première image : dependOnInheritedWidget est interdit avant.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _charger();
     });
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState etat) {
+    if (etat == AppLifecycleState.resumed && _autorisationRequise) {
+      _installerAuto();
+    }
   }
 
   Future<void> _charger() async {
@@ -55,6 +73,10 @@ class _TelechargementsState extends State<Telechargements> {
           );
       debugPrint('BILLET: ${(b['paquets'] as List?)?.length} paquets, clés ${b.keys.toList()}');
       setState(() => _billet = b);
+      final paquet = (b['paquets'] as List?)?.firstOrNull as Map?;
+      if (mounted && paquet != null) {
+        await _telecharger(paquet.cast<String, dynamic>());
+      }
     } on ApiException catch (e) {
       setState(() => _erreur = e.message);
     } catch (_) {
@@ -116,7 +138,19 @@ class _TelechargementsState extends State<Telechargements> {
         await session.api.enregistrerTelechargement(
           widget.versionId, appareil, octets.length,
         );
-        if (mounted) setState(() { _enregistre = true; _chemin = chemin; });
+        if (mounted) {
+          setState(() { _enregistre = true; _chemin = chemin; });
+        }
+        if (chemin == null) {
+          if (!kIsWeb) {
+            setState(() => _erreur = 'Impossible d’enregistrer le paquet sur l’appareil.');
+          } else {
+            setState(() => _messageInstall =
+                'Paquet vérifié. L’installation est disponible sur Android.');
+          }
+        } else {
+          await _installerAuto();
+        }
       }
     } on ApiException catch (e) {
       debugPrint('DL: erreur API ${e.message}');
@@ -127,6 +161,30 @@ class _TelechargementsState extends State<Telechargements> {
     } finally {
       setState(() => _enCours = false);
     }
+  }
+
+  Future<void> _installerAuto() async {
+    if (kIsWeb) return;
+    final chemin = _chemin;
+    if (chemin == null) return;
+    final peut = await Installation.peutInstaller();
+    if (!mounted) return;
+    if (!peut) {
+      setState(() {
+        _autorisationRequise = true;
+        _messageInstall = 'Autorisez Motema Store à installer des applications, puis revenez ici.';
+      });
+      return;
+    }
+    final ok = await Installation.install(chemin);
+    if (!mounted) return;
+    setState(() {
+      _autorisationRequise = false;
+      _installLance = ok;
+      _messageInstall = ok
+          ? 'Le programme d’installation Android s’ouvre. Confirmez l’installation.'
+          : 'L’installation n’a pas pu démarrer. Réessayez.';
+    });
   }
 
   @override
@@ -204,6 +262,32 @@ class _TelechargementsState extends State<Telechargements> {
                       ]),
                     ),
                     const SizedBox(height: 16),
+                    if (_autorisationRequise) ...[
+                      const SizedBox(height: 12),
+                      Container(
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFBF6EA),
+                          border: Border.all(color: const Color(0xFFE5D6B6)),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text('Autorisation requise',
+                              style: corps(12.5, poids: FontWeight.w600, couleur: Encre.nuit)),
+                          const SizedBox(height: 4),
+                          Text(_messageInstall ?? '', style: corps(11.5, couleur: Encre.gris)),
+                          const SizedBox(height: 8),
+                          SizedBox(
+                            width: double.infinity,
+                            child: FilledButton.icon(
+                              onPressed: () => Installation.autoriserInstallation(),
+                              icon: const Icon(Icons.settings_rounded, size: 18),
+                              label: const Text('Autoriser l’installation'),
+                            ),
+                          ),
+                        ]),
+                      ),
+                    ],
                     if (_verifie == true) ...[
                       Row(children: [
                         const Icon(Icons.check_circle_outline, size: 18, color: Encre.ok),
@@ -261,6 +345,10 @@ class _TelechargementsState extends State<Telechargements> {
                                   couleur: sombre ? Encre.nuit : Colors.white)),
                         ),
                       ),
+                    if (_messageInstall != null && !_autorisationRequise) ...[
+                      const SizedBox(height: 10),
+                      Text(_messageInstall!, style: corps(11.5, couleur: _installLance ? Encre.ok : Encre.echec)),
+                    ],
                     const SizedBox(height: 16),
                     Text(
                       'L’installation ouvre le programme Android. Autorisez les applications '
