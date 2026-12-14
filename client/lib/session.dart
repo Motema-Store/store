@@ -38,6 +38,11 @@ class Session extends ChangeNotifier {
     notifyListeners();
   }
 
+  void majUtilisateur(Map<String, dynamic>? u) {
+    utilisateur = u;
+    notifyListeners();
+  }
+
   Future<void> fermer() async {
     try {
       await api.post('/auth/logout');

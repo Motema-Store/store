@@ -178,6 +178,9 @@ class Api {
 
   Future<Map<String, dynamic>> moi() async => await get('/me') as Map<String, dynamic>;
   Future<Map<String, dynamic>> profil() async => await get('/me/profile') as Map<String, dynamic>;
+
+  Future<Map<String, dynamic>> modifierNom(String nom) async =>
+      await patch('/me', {'nom': nom}) as Map<String, dynamic>;
   Future<Map<String, dynamic>> majProfil(Map<String, dynamic> corps) async =>
       await put('/me/profile', corps) as Map<String, dynamic>;
 

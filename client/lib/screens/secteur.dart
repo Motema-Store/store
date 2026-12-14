@@ -4,7 +4,7 @@ import '../main.dart';
 import '../theme.dart';
 import '../widgets/coeur_chargement.dart';
 import '../widgets/etapes.dart';
-import 'accueil.dart';
+import 'infos_personnelles.dart';
 
 class Secteur extends StatefulWidget {
   const Secteur({super.key, this.nouveau = false});
@@ -56,10 +56,13 @@ class _SecteurState extends State<Secteur> {
       }
     }
     if (!mounted) return;
-    Navigator.of(context).pushAndRemoveUntil(
-      MaterialPageRoute(builder: (_) => const Accueil()),
-      (_) => false,
-    );
+    if (widget.nouveau) {
+      Navigator.of(context).push(MaterialPageRoute(
+        builder: (_) => const InfosPersonnelles(nouveau: true),
+      ));
+    } else {
+      Navigator.of(context).pop();
+    }
   }
 
   @override
@@ -75,7 +78,7 @@ class _SecteurState extends State<Secteur> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                Text('ÉTAPE 2 SUR 6', style: etichete.copyWith(color: Encre.gris)),
+                Text('ÉTAPE 2 SUR 3', style: etichete.copyWith(color: Encre.gris)),
                 TextButton(
                   onPressed: () => _continuer(passer: true),
                   child: Text('Passer', style: corps(12, couleur: Encre.gris)),

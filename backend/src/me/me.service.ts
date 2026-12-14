@@ -26,8 +26,13 @@ export class MeService {
     const p = await one<any>(`select * from utilisateur where id = $1`, [utilisateurId]);
     const r = p?.preferences ?? {};
     return {
-      secteurId: r.secteurId ?? null,
+      nom: p?.nom ?? null,
+      email: r.email ?? null,
+      ville: r.ville ?? null,
+      pays: r.pays ?? 'RDC',
       profession: r.profession ?? null,
+      adresse: r.adresse ?? null,
+      secteurId: r.secteurId ?? null,
       centresInteret: r.centresInteret ?? [],
       jeux: r.jeux ?? null,
       misAJourLe: r.misAJourLe ?? null,
@@ -37,8 +42,12 @@ export class MeService {
   async remplacerProfil(utilisateurId: string, brut: unknown) {
     const d = parse(
       z.object({
-        secteurId: z.string().uuid().nullable().optional(),
+        email: z.string().email().max(120).nullable().optional(),
+        ville: z.string().max(80).nullable().optional(),
+        pays: z.string().max(60).nullable().optional(),
         profession: z.string().max(80).nullable().optional(),
+        adresse: z.string().max(200).nullable().optional(),
+        secteurId: z.string().uuid().nullable().optional(),
         centresInteret: z.array(z.string().max(40)).max(8).optional(),
         jeux: z.boolean().nullable().optional(),
       }),

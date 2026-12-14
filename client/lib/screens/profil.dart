@@ -6,6 +6,7 @@ import 'secteur.dart';
 import 'favoris.dart';
 import 'notifications.dart';
 import 'mes_applis.dart';
+import 'infos_personnelles.dart';
 
 class Profil extends StatefulWidget {
   const Profil({super.key});
@@ -75,6 +76,10 @@ class _ProfilState extends State<Profil> {
             ]),
           ]),
           const SizedBox(height: 24),
+          _reglage(context, 'Informations personnelles', 'Nom, e-mail, ville, profession',
+              Icons.badge_outlined, const Color(0xFF3E6DB5),
+              () => Navigator.of(context).push(MaterialPageRoute(
+                  builder: (_) => const InfosPersonnelles()))),
           _reglage(context, 'Favoris', 'Vos applications gardées',
               Icons.favorite_rounded, const Color(0xFFB83A3A),
               () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const Favoris()))),
