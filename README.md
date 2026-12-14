@@ -69,6 +69,10 @@ recette/      plan de recette et 106 cas
 
 Un écran de chargement HTML (cœur Motema, nom, barre) est affiché avant le premier rendu Flutter et retiré sur `flutter-first-frame`. Il évite la page blanche pendant le téléchargement de CanvasKit et des assets.
 
+## Données de démonstration
+
+Les empreintes SHA-256 et tailles des artefacts sont recalculées depuis les fichiers réels (`scripts/recalculer-empreintes.mjs`, aussi intégré au seed). Les applications de démonstration sont servies comme de vrais APK signés (`assets-public/demo-apks`) et non comme des archives factices.
+
 ## Installation Android
 
 L’installation se fait depuis la fiche : un toast confirme le démarrage, le compteur de téléchargement s’affiche à côté du bouton Installer, puis le programme d’installation Android s’ouvre. Au retour, un toast « Application installée » confirme la version détectée.

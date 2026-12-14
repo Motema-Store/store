@@ -382,7 +382,7 @@ class _FicheState extends State<Fiche> with WidgetsBindingObserver {
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            '${a['versionNom']} · ${(a['tailleOctets'] as num) ~/ (1024 * 1024)} Mo · '
+                            '${a['versionNom']} · ${poids(a['tailleOctets'] as num?)} · '
                             '${a['installations']} installations',
                             style: corps(11, couleur: Encre.gris),
                           ),
@@ -461,7 +461,7 @@ class _FicheState extends State<Fiche> with WidgetsBindingObserver {
                     if ((a['secteurs'] as List?)?.isNotEmpty == true)
                       _ligne('Secteurs',
                           (a['secteurs'] as List).map((s) => (s as Map)['libelle']).join(', ')),
-                    _ligne('Taille', '${(a['tailleOctets'] as num?) != null ? ((a['tailleOctets'] as num) ~/ (1024 * 1024)) : 0} Mo'),
+                    _ligne('Taille', poids(a['tailleOctets'] as num?)),
                     _ligne('Langues', 'Français'),
                     _ligne('Mise à jour', _date(a['misAJourLe'] as String?)),
                   ]);
@@ -554,7 +554,7 @@ class _FicheState extends State<Fiche> with WidgetsBindingObserver {
                                     style: corps(14, poids: FontWeight.w500, couleur: texte)),
                               ),
                               Text(
-                                '${((v['tailleOctets'] as num?) ?? 0) ~/ (1024 * 1024)} Mo',
+                                poids(v['tailleOctets'] as num?),
                                 style: corps(12, couleur: Encre.gris),
                               ),
                             ]),
@@ -740,7 +740,7 @@ class _CarteSimilaire extends StatelessWidget {
                   style: corps(10.5, poids: FontWeight.w600, couleur: Encre.gris)),
               const SizedBox(width: 8),
             ],
-            Text('${((app['tailleOctets'] as num?) ?? 0) ~/ (1024 * 1024)} Mo',
+            Text(poids(app['tailleOctets'] as num?),
                 style: corps(10.5, couleur: Encre.gris)),
           ]),
         ]),

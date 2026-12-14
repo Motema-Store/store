@@ -334,8 +334,7 @@ class _RechercheState extends State<Recherche> {
                     ],
                     Expanded(
                       child: Text(
-                          '${(a['categorie'] as Map?)?['libelle'] ?? ''} · '
-                          '${(a['tailleOctets'] as num) ~/ (1024 * 1024)} Mo',
+                          '${(a['categorie'] as Map?)?['libelle'] ?? ''} · ${poids(a['tailleOctets'] as num?)}',
                           maxLines: 1, overflow: TextOverflow.ellipsis,
                           style: corps(10.5, couleur: Encre.gris)),
                     ),

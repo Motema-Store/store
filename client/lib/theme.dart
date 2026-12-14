@@ -174,3 +174,11 @@ Future<void> definirModeTheme(ThemeMode mode) async {
     mode == ThemeMode.light ? 'clair' : (mode == ThemeMode.dark ? 'sombre' : 'systeme'),
   );
 }
+
+
+/// Affiche une taille lisible : Ko en dessous d'un mégaoctet, Mo ensuite.
+String poids(num? octets) {
+  final o = (octets ?? 0).toDouble();
+  if (o < 1024 * 1024) return '${(o / 1024).ceil()} Ko';
+  return '${(o / (1024 * 1024)).toStringAsFixed(1).replaceAll('.0', '')} Mo';
+}

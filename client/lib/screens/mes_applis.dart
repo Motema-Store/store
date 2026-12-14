@@ -272,7 +272,7 @@ class _MesApplisState extends State<MesApplis> {
       title: Text(app['nom'] as String? ?? '',
           style: corps(13, couleur: texte)),
       subtitle: Text(
-        '$date · ${((t['octets'] as num?) ?? 0) ~/ (1024 * 1024)} Mo',
+        '$date · ${poids(t['octets'] as num?)}',
         style: corps(11, couleur: Encre.gris),
       ),
       trailing: app['slug'] == null

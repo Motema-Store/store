@@ -1,4 +1,6 @@
-import { mkdir, open } from 'node:fs/promises';
+import { mkdir, open, copyFile, readFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { pool, query } from './pool';
 import { hacherMotDePasse } from '../console/console.service';
@@ -77,17 +79,29 @@ async function main() {
     if (v[0]) {
       await query(
         `insert into artefact (version_id, type, sha256, taille_octets, url_objet)
-         select $1, 'AAB', repeat('4f8a', 16), $2, $3
+         select $1, 'APK', repeat('0', 64), $2, $3
          where not exists (select 1 from artefact where version_id = $1)`,
-        [v[0].id, taille, `objets/${slug}-${code}.aab`],
+        [v[0].id, taille, `objets/${slug}-${code}.apk`],
       );
       // Fichier creux de la taille annoncée : la recette peut vraiment le servir.
       const racine = process.env.STORAGE_DIR ?? join(process.cwd(), 'storage');
-      const chemin = join(racine, 'objets', `${slug}-${code}.aab`);
+      const chemin = join(racine, 'objets', `${slug}-${code}.apk`);
       await mkdir(dirname(chemin), { recursive: true });
-      const f = await open(chemin, 'w');
-      await f.truncate(Number(taille));
-      await f.close();
+      const demo = join(process.cwd(), 'assets-public', 'demo-apks', `${slug}-${code}.apk`);
+      if (existsSync(demo)) {
+        await copyFile(demo, chemin);
+      } else {
+        const f = await open(chemin, 'w');
+        await f.truncate(Number(taille));
+        await f.close();
+      }
+      const octets = await readFile(chemin);
+      const sha = createHash('sha256').update(octets).digest('hex');
+      await query(
+        `update artefact set type = 'APK', sha256 = $2, taille_octets = $3, url_objet = $4 where version_id = $1`,
+        [v[0].id, sha, octets.length, `objets/${slug}-${code}.apk`],
+      );
+      await query(`update version set taille_octets = $2 where id = $1`, [v[0].id, octets.length]);
     }
   }
   const comptes = [
