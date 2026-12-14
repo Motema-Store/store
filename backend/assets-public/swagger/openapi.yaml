@@ -2382,6 +2382,22 @@ components:
     Profil:
       type: object
       properties:
+        nom:
+          type: [string, 'null']
+          maxLength: 80
+        email:
+          type: [string, 'null']
+          format: email
+        ville:
+          type: [string, 'null']
+          maxLength: 80
+        pays:
+          type: [string, 'null']
+          maxLength: 60
+          default: RDC
+        adresse:
+          type: [string, 'null']
+          maxLength: 200
         secteurId:
           type: [string, 'null']
           format: uuid
