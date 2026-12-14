@@ -1,6 +1,7 @@
 import 'installation_model.dart';
 
 class Installation {
+  static String? derniereErreur;
   static Future<List<AppInstallee>> installed() async => const [];
   static Future<bool> uninstall(String packageName) async => false;
   static Future<bool> open(String packageName) async => false;

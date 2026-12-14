@@ -1,5 +1,6 @@
 package cd.motema.motema_client
 
+import android.content.ClipData
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -81,11 +82,22 @@ class MainActivity : FlutterActivity() {
                         val fichier = File(chemin)
                         if (!fichier.exists()) { resultat.error("PATH", "Fichier absent", null); return@setMethodCallHandler }
                         val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", fichier)
-                        val intent = Intent(Intent.ACTION_VIEW)
-                            .setDataAndType(uri, "application/vnd.android.package-archive")
+                        val intent = Intent(Intent.ACTION_INSTALL_PACKAGE)
+                            .setData(uri)
                             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                        startActivity(intent)
+                        intent.clipData = ClipData.newRawUri("", uri)
+                        intent.putExtra(Intent.EXTRA_NOT_UNKNOWN_SOURCE, true)
+                        try {
+                            startActivity(intent)
+                        } catch (e: Exception) {
+                            val secours = Intent(Intent.ACTION_VIEW)
+                                .setDataAndType(uri, "application/vnd.android.package-archive")
+                                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            secours.clipData = ClipData.newRawUri("", uri)
+                            startActivity(secours)
+                        }
                         resultat.success(true)
                     } catch (e: Exception) { resultat.error("INSTALL", e.message, null) }
                 }

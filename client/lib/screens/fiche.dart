@@ -270,8 +270,11 @@ class _FicheState extends State<Fiche> with WidgetsBindingObserver {
         content: Text('Ouverture du programme d’installation Android…'),
       ));
     } else {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        content: Text('L’installation n’a pas pu démarrer. Réessayez.'),
+      final detail = Installation.derniereErreur;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(detail == null || detail.isEmpty
+            ? 'L’installation n’a pas pu démarrer. Réessayez.'
+            : 'L’installation n’a pas pu démarrer : $detail'),
       ));
     }
   }
