@@ -2,6 +2,7 @@ import { redirect } from 'next/navigation';
 import { apiServeur, profil } from '@/lib/api';
 import { Coquille } from '@/components/coquille';
 import { ParametreForm } from '@/components/parametre-form';
+import { ParametreTable } from '@/components/parametre-table';
 
 export const dynamic = 'force-dynamic';
 
@@ -34,18 +35,7 @@ export default async function Parametres() {
       <section className="panel">
         <div className="panel-head"><b>Catégories</b><span>{categories.length}</span></div>
         <div className="panel-body">
-          <table>
-            <thead><tr><th>Libellé</th><th>Rubrique</th><th className="r">Applications</th></tr></thead>
-            <tbody>
-              {categories.map((c: any) => (
-                <tr key={c.id}>
-                  <td><b>{c.libelle}</b></td>
-                  <td className="sub">{c.rubrique === 'JEU' ? 'Jeu' : 'Application'}</td>
-                  <td className="r mono">{c.nombreApplications}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <ParametreTable type="categorie" items={categories} />
           <ParametreForm type="categorie" />
         </div>
       </section>
@@ -53,18 +43,7 @@ export default async function Parametres() {
       <section className="panel">
         <div className="panel-head"><b>Secteurs d’activité</b><span>{secteurs.length}</span></div>
         <div className="panel-body">
-          <table>
-            <thead><tr><th>Secteur</th><th>État</th><th className="r">Applications</th></tr></thead>
-            <tbody>
-              {secteurs.map((s: any) => (
-                <tr key={s.id}>
-                  <td><b>{s.libelle}</b></td>
-                  <td className="sub">{s.actif ? 'actif' : 'inactif'}</td>
-                  <td className="r mono">{s.nombreApplications}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <ParametreTable type="secteur" items={secteurs} />
           <ParametreForm type="secteur" />
         </div>
       </section>

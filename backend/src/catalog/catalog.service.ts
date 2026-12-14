@@ -213,7 +213,10 @@ export class CatalogService {
     }
     const exact = await this.selection(
       where, [`%${terme}%`],
-      `(a.nom ilike $1) desc, (a.nom = '${terme.replace(/'/g, "''")}') desc, a.maj_le desc, a.id desc`,
+      `(case when a.nom ilike $1 then 4 else 0 end
+        + case when exists (select 1 from jsonb_array_elements_text(a.hashtags) h where h ilike $1) then 2 else 0 end
+        + case when coalesce(a.resume,'') ilike $1 then 1 else 0 end) desc,
+       (a.nom = '${terme.replace(/'/g, "''")}') desc, a.maj_le desc, a.id desc`,
       limite, this.decoderCurseur(f.cursor),
     );
     if (exact.data.length > 0) return exact;

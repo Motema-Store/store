@@ -26,6 +26,74 @@ const CLIENT = process.env.CLIENT ?? '/home/hermes/motema/store/client/build/web
 const TLS_CERT = process.env.TLS_CERT ?? '/home/hermes/motema/store/deploy/tls/cert.pem';
 const TLS_KEY = process.env.TLS_KEY ?? '/home/hermes/motema/store/deploy/tls/cle.pem';
 
+
+function echapper(t) {
+  return String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+}
+
+function origine(req) {
+  return `${req.socket.encrypted ? 'https' : 'http'}://${req.headers.host ?? 'localhost'}`;
+}
+
+async function pageApplication(req, res, slug) {
+  const base = origine(req);
+  try {
+    const r = await fetch(`${API}/v1/apps/${encodeURIComponent(slug)}`);
+    if (!r.ok) throw new Error('absent');
+    const a = await r.json();
+    const logo = a.iconeUrl ? base + a.iconeUrl : '';
+    const image = a.banniereUrl ? base + a.banniereUrl : logo;
+    const description = a.descriptionLongue || a.resume || '';
+    const tags = (a.tags ?? []).map((t) => `<span>#${echapper(t)}</span>`).join('');
+    const html = `<!doctype html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${echapper(a.nom)} — Motema Store</title>
+<meta name="description" content="${echapper(description.slice(0, 180))}">
+<meta property="og:title" content="${echapper(a.nom)} — Motema Store">
+<meta property="og:description" content="${echapper(description.slice(0, 180))}">
+<meta property="og:image" content="${echapper(image)}">
+<meta property="og:type" content="website">
+<link rel="canonical" href="${base}/app/${echapper(a.slug)}">
+<style>
+body{margin:0;background:#f5f7fa;color:#0a1020;font-family:Archivo,system-ui,sans-serif}
+main{max-width:860px;margin:0 auto;padding:48px 24px}
+header{display:flex;gap:24px;align-items:center}
+img.logo{width:120px;height:120px;border-radius:26px;object-fit:cover;background:#0a1020}
+h1{font-family:Georgia,serif;font-weight:400;font-size:42px;margin:0 0 6px}
+p{line-height:1.6;color:#33405a}
+.tags{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0}
+.tags span{border:1px solid #cbd3e1;border-radius:999px;padding:5px 10px;font-size:12px;color:#616d7b}
+.cta{display:inline-block;margin-top:18px;background:#0a1020;color:#fff;text-decoration:none;padding:12px 20px;border-radius:10px}
+.note{color:#7d540f;font-size:13px;margin-top:16px}
+</style></head><body><main>
+<header><img class="logo" src="${echapper(logo)}" alt="${echapper(a.nom)}"><div>
+<h1>${echapper(a.nom)}</h1><p>${echapper(a.resume ?? '')} · ${echapper(a.editeur?.nomPublic ?? '')}</p></div></header>
+<p>${echapper(description)}</p><div class="tags">${tags}</div>
+<p class="note">${a.note ? '♥ ' + a.note + '/5 · ' + a.nombreAvis + ' avis' : 'Nouvelle application'}</p>
+<a class="cta" href="/">Ouvrir Motema Store</a>
+</main></body></html>`;
+    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=300' });
+    res.end(html);
+  } catch {
+    res.writeHead(404, { 'content-type': 'text/html; charset=utf-8' });
+    res.end('<!doctype html><meta charset="utf-8"><title>Application introuvable</title><p>Application introuvable. <a href="/">Retour au store</a>');
+  }
+}
+
+async function sitemap(req, res) {
+  const base = origine(req);
+  try {
+    const r = await fetch(`${API}/v1/apps?limit=100`);
+    const j = await r.json();
+    const urls = (j.data ?? []).map((a) => `<url><loc>${base}/app/${echapper(a.slug)}</loc></url>`).join('');
+    const xml = `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${base}/</loc></url>${urls}</urlset>`;
+    res.writeHead(200, { 'content-type': 'application/xml; charset=utf-8' });
+    res.end(xml);
+  } catch {
+    res.writeHead(503); res.end('Sitemap indisponible');
+  }
+}
+
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'application/javascript; charset=utf-8',
@@ -92,6 +160,13 @@ async function fichier(relatif) {
 async function client(req, res) {
   const url = (req.url ?? '/').split('?')[0];
   if (url.startsWith('/v1')) return relayer(req, res, API);
+  if (url.startsWith('/app/')) return pageApplication(req, res, url.slice(5));
+  if (url === '/sitemap.xml') return sitemap(req, res);
+  if (url === '/robots.txt') {
+    res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8' });
+    res.end(`User-agent: *\nAllow: /\nSitemap: ${origine(req)}/sitemap.xml\n`);
+    return;
+  }
 
   const complet = (await fichier(url)) ?? (await fichier('/index.html'));
   if (!complet) {

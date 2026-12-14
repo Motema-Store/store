@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Param, Post, Put, Query, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Put, Query, Req, UseGuards } from '@nestjs/common';
 import type { Request } from 'express';
 import { ConsoleGuard, Roles } from '../console/console.guard';
 import { AdminService } from './admin.service';
@@ -77,6 +77,18 @@ export class AdminController {
     return this.admin.promouvoir(id, body, (req as any).compte);
   }
 
+  @Get('avis')
+  @Roles('SUPER_ADMIN', 'ADMIN', 'TESTEUR')
+  avis() {
+    return this.admin.avis();
+  }
+
+  @Post('avis/:avisId/masquer')
+  @Roles('SUPER_ADMIN', 'ADMIN')
+  masquerAvis(@Req() req: Request, @Param('avisId') id: string, @Body() body: unknown) {
+    return this.admin.masquerAvis(id, body, (req as any).compte);
+  }
+
   @Get('parametres')
   @Roles('SUPER_ADMIN', 'ADMIN', 'CATALOGUE')
   parametres() {
@@ -93,6 +105,32 @@ export class AdminController {
   @Roles('SUPER_ADMIN', 'ADMIN', 'CATALOGUE')
   creerSecteur(@Req() req: Request, @Body() body: unknown) {
     return this.admin.creerSecteur(body, (req as any).compte);
+  }
+
+  @Patch('categories/:id')
+  @Roles('SUPER_ADMIN', 'ADMIN', 'CATALOGUE')
+  modifierCategorie(@Req() req: Request, @Param('id') id: string, @Body() body: unknown) {
+    return this.admin.modifierCategorie(id, body, (req as any).compte);
+  }
+
+  @Delete('categories/:id')
+  @HttpCode(204)
+  @Roles('SUPER_ADMIN', 'ADMIN', 'CATALOGUE')
+  supprimerCategorie(@Req() req: Request, @Param('id') id: string) {
+    return this.admin.supprimerCategorie(id, (req as any).compte);
+  }
+
+  @Patch('sectors/:id')
+  @Roles('SUPER_ADMIN', 'ADMIN', 'CATALOGUE')
+  modifierSecteur(@Req() req: Request, @Param('id') id: string, @Body() body: unknown) {
+    return this.admin.modifierSecteur(id, body, (req as any).compte);
+  }
+
+  @Delete('sectors/:id')
+  @HttpCode(204)
+  @Roles('SUPER_ADMIN', 'ADMIN', 'CATALOGUE')
+  supprimerSecteur(@Req() req: Request, @Param('id') id: string) {
+    return this.admin.supprimerSecteur(id, (req as any).compte);
   }
 
   @Get('catalog')

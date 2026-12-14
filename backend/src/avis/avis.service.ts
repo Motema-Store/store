@@ -107,6 +107,15 @@ export class AvisService {
     );
     const app = await one(`select id from application where id = $1 and statut = 'PUBLIEE'`, [appId]);
     if (!app) throw introuvable('Cette application');
+    const recent = await one<{ n: string }>(
+      `select count(*)::text as n from avis
+       where utilisateur_id = $1 and cree_le > now() - interval '1 hour'`,
+      [utilisateurId],
+    );
+    if (Number(recent?.n ?? 0) >= 10) {
+      throw new ApiError(429, 'TROP_DE_COMMENTAIRES', 'Trop de messages',
+        'Dix avis ou réponses par heure au maximum. Réessayez plus tard.');
+    }
 
     if (d.parentId) {
       const parent = await one(

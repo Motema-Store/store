@@ -57,6 +57,11 @@ async function bootstrap() {
   serveur.use('/v1/dev/videos', express.json({ limit: '30mb' }));
   serveur.use(express.json({ limit: '2mb' }));
   // Logos, captures et bannières de démonstration. Chemin public, en lecture seule.
+  serveur.use('/v1/docs', (req: Request, res: Response, next: NextFunction) => {
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+    next();
+  }, express.static(join(process.cwd(), 'assets-public', 'swagger')));
   serveur.use('/v1/assets', (req: Request, res: Response, next: NextFunction) => {
     res.setHeader('Access-Control-Allow-Origin', '*');
     res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');

@@ -1,0 +1,2889 @@
+openapi: 3.1.0
+info:
+  title: Motema Store — API
+  version: 1.2.0
+  summary: Catalogue, distribution, publication et validation des applications Android.
+  description: |
+    Contrat d'interface entre l'application Android, les deux consoles web et le
+    moteur Motema. Il découle de MOT-TECH-001, section 5, et couvre les exigences
+    EF-101 à EF-604 de MOT-CDC-001.
+
+    ## Conventions
+
+    - **Versionnement** : le préfixe `/v1` est porté par l'URL du serveur. Une
+      rupture de contrat passe par `/v2`, jamais par un champ modifié en place.
+    - **Identité** : deux jetons distincts, jamais interchangeables. Un jeton
+      utilisateur (`utilisateur`) n'ouvre aucune route de console ; un jeton de
+      console (`console`) n'ouvre aucune route `/me`.
+    - **Pagination** : par curseur, `?cursor=` et `?limit=` (1 à 100, 20 par
+      défaut). Les listes renvoient `{data, page}` ; `page.nextCursor` vaut
+      `null` sur la dernière page.
+    - **Erreurs** : `application/problem+json` (RFC 9457) avec un champ `code`
+      stable, destiné au support et aux tests.
+    - **Idempotence** : les écritures marquées acceptent un en-tête
+      `Idempotency-Key` (UUID). Un rejeu avec la même clé renvoie la première
+      réponse, sans nouvel effet.
+    - **Débit** : 429 avec `Retry-After` en secondes. Les routes d'envoi de code
+      sont limitées par numéro et par adresse, la recherche par adresse, le
+      téléversement par compte éditeur.
+    - **Horodatage** : ISO 8601 en temps universel (`2026-12-12T09:12:04Z`).
+      L'affichage à l'heure de Kinshasa est une affaire de client.
+    - **Langue** : les messages d'erreur sont en français, les codes en anglais.
+  contact:
+    name: Motema Technologies
+    url: https://motema.cd
+    email: api@motema.cd
+  license:
+    name: Propriétaire — Motema Technologies
+    identifier: LicenseRef-Proprietary
+
+servers:
+  - url: https://api.motema.cd/v1
+    description: Production
+  - url: https://api.recette.motema.cd/v1
+    description: Recette — données fictives, aucune publication réelle
+  - url: http://localhost:3000/v1
+    description: Développement local
+
+security:
+  - utilisateur: []
+
+tags:
+  - name: Authentification
+    description: Inscription par téléphone, code à usage unique, jetons.
+  - name: Profil
+    description: Compte, préférences, favoris, notifications de l'utilisateur.
+  - name: Catalogue
+    description: Accueil, recherche, fiches, catégories, éditeurs.
+  - name: Téléchargement
+    description: Billets de téléchargement signés, mises à jour disponibles.
+  - name: Signalement
+    description: Signalement d'une application par un utilisateur.
+  - name: Console éditeur
+    description: Comptes éditeurs, applications, versions, soumissions.
+  - name: Administration
+    description: File de validation, décisions, catalogue, éditeurs, audit.
+  - name: Interne
+    description: Appels entre services, hors exposition publique.
+
+paths:
+  /auth/otp/request:
+    post:
+      tags: [Authentification]
+      operationId: requestOtp
+      summary: Envoyer un code à six chiffres
+      description: |
+        Envoie un code par SMS au numéro fourni. Le code vaut cinq minutes.
+        Un second envoi n'est possible qu'après soixante secondes ; le plafond
+        est de dix envois par numéro et par jour.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [telephone]
+              properties:
+                telephone:
+                  type: string
+                  pattern: '^\+[1-9][0-9]{7,14}$'
+                  example: "+243812345678"
+                langue:
+                  type: string
+                  enum: [fr]
+                  default: fr
+      responses:
+        '202':
+          description: Code envoyé. Le corps ne contient jamais le code.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [challengeId, expiresAt, resendAfter]
+                properties:
+                  challengeId:
+                    type: string
+                    format: uuid
+                  expiresAt:
+                    type: string
+                    format: date-time
+                  resendAfter:
+                    type: integer
+                    description: Secondes avant un nouvel envoi.
+                    example: 60
+        '422': {$ref: '#/components/responses/Validation'}
+        '429': {$ref: '#/components/responses/TropDeRequetes'}
+
+  /auth/otp/verify:
+    post:
+      tags: [Authentification]
+      operationId: verifyOtp
+      summary: Vérifier le code et ouvrir une session
+      description: |
+        Cinq essais par code. Un essai échoué décrémente le compteur ; au
+        cinquième, le code est invalidé et un nouvel envoi est nécessaire.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [challengeId, code, appareil]
+              properties:
+                challengeId: {type: string, format: uuid}
+                code:
+                  type: string
+                  pattern: '^[0-9]{6}$'
+                appareil: {$ref: '#/components/schemas/Appareil'}
+      responses:
+        '200':
+          description: Session ouverte.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [accessToken, refreshToken, expiresIn, utilisateur, nouveau]
+                properties:
+                  accessToken: {type: string}
+                  refreshToken: {type: string}
+                  expiresIn: {type: integer, example: 900}
+                  nouveau:
+                    type: boolean
+                    description: Vrai si le compte vient d'être créé.
+                  utilisateur: {$ref: '#/components/schemas/Utilisateur'}
+        '401': {$ref: '#/components/responses/NonAuthentifie'}
+        '422': {$ref: '#/components/responses/Validation'}
+        '429': {$ref: '#/components/responses/TropDeRequetes'}
+
+  /auth/refresh:
+    post:
+      tags: [Authentification]
+      operationId: refreshSession
+      summary: Renouveler les jetons
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [refreshToken]
+              properties:
+                refreshToken: {type: string}
+      responses:
+        '200':
+          description: Nouveaux jetons. L'ancien refresh token est révoqué.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Jetons'}
+        '401': {$ref: '#/components/responses/NonAuthentifie'}
+
+  /auth/logout:
+    post:
+      tags: [Authentification]
+      operationId: logout
+      summary: Fermer la session
+      description: Révoque le refresh token et détache l'appareil courant.
+      responses:
+        '204': {description: Session fermée.}
+        '401': {$ref: '#/components/responses/NonAuthentifie'}
+
+  /auth/device:
+    post:
+      tags: [Authentification]
+      operationId: registerDevice
+      summary: Déclarer un appareil
+      description: |
+        Appelé après l'installation. L'appareil sert à compter les
+        téléchargements une fois par appareil et par version (RM-10) et à
+        choisir les paquets adaptés.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [appareil]
+              properties:
+                appareil: {$ref: '#/components/schemas/Appareil'}
+      responses:
+        '201':
+          description: Appareil enregistré.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [appareilId]
+                properties:
+                  appareilId: {type: string, format: uuid}
+        '401': {$ref: '#/components/responses/NonAuthentifie'}
+
+  /me:
+    get:
+      tags: [Profil]
+      operationId: getMe
+      summary: Compte courant
+      responses:
+        '200':
+          description: Compte.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Utilisateur'}
+        '401': {$ref: '#/components/responses/NonAuthentifie'}
+    patch:
+      tags: [Profil]
+      operationId: updateMe
+      summary: Modifier le nom affiché
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                nom: {type: string, maxLength: 80}
+      responses:
+        '200':
+          description: Compte mis à jour.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Utilisateur'}
+        '401': {$ref: '#/components/responses/NonAuthentifie'}
+        '422': {$ref: '#/components/responses/Validation'}
+
+  /me/profile:
+    get:
+      tags: [Profil]
+      operationId: getProfile
+      summary: Profil déclaré
+      description: |
+        Réponses au questionnaire, ou valeurs nulles si l'utilisateur a passé
+        l'étape. Ajouté en version 1.1 : le client ne pouvait pas savoir s'il
+        devait poser la question.
+      responses:
+        '200':
+          description: Profil courant.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Profil'}
+        '401': {$ref: '#/components/responses/NonAuthentifie'}
+    put:
+      tags: [Profil]
+      operationId: replaceProfile
+      summary: Enregistrer le profil déclaré
+      description: |
+        Remplace l'ensemble du profil. Le questionnaire est facultatif : un
+        corps vide est accepté et efface les réponses précédentes.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Profil'}
+      responses:
+        '200':
+          description: Profil enregistré.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Profil'}
+        '401': {$ref: '#/components/responses/NonAuthentifie'}
+        '422': {$ref: '#/components/responses/Validation'}
+
+  /me/favorites:
+    get:
+      tags: [Profil]
+      operationId: listFavorites
+      summary: Favoris
+      responses:
+        '200':
+          description: Applications mises en favori, les plus récentes d'abord.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items: {$ref: '#/components/schemas/ApplicationResume'}
+        '401': {$ref: '#/components/responses/NonAuthentifie'}
+    put:
+      tags: [Profil]
+      operationId: setFavorite
+      summary: Ajouter ou retirer un favori
+      description: |
+        Pose un état, ne le bascule pas — rejouer le même appel est sans effet.
+        C'est ce qui rend l'action sûre en cas de double appui.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [applicationId, favori]
+              properties:
+                applicationId: {type: string, format: uuid}
+                favori: {type: boolean}
+      responses:
+        '204': {description: État appliqué.}
+        '401': {$ref: '#/components/responses/NonAuthentifie'}
+        '404': {$ref: '#/components/responses/Introuvable'}
+
+  /me/downloads:
+    get:
+      tags: [Profil]
+      operationId: listMyDownloads
+      summary: Historique des téléchargements
+      responses:
+        '200':
+          description: Téléchargements de l'utilisateur, le plus récent d'abord.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items: {$ref: '#/components/schemas/Telechargement'}
+        '401': {$ref: '#/components/responses/NonAuthentifie'}
+
+  /me/preferences:
+    put:
+      tags: [Profil]
+      operationId: replacePreferences
+      summary: Préférences de notifications et de données
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Preferences'}
+      responses:
+        '200':
+          description: Préférences enregistrées.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Preferences'}
+        '401': {$ref: '#/components/responses/NonAuthentifie'}
+
+  /me/notifications:
+    get:
+      tags: [Profil]
+      operationId: listNotifications
+      summary: Notifications
+      parameters:
+        - {$ref: '#/components/parameters/Curseur'}
+        - {$ref: '#/components/parameters/Limite'}
+      responses:
+        '200':
+          description: Notifications paginées.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, page]
+                properties:
+                  data:
+                    type: array
+                    items: {$ref: '#/components/schemas/Notification'}
+                  page: {$ref: '#/components/schemas/Page'}
+        '401': {$ref: '#/components/responses/NonAuthentifie'}
+
+  /home:
+    get:
+      tags: [Catalogue]
+      operationId: getHome
+      summary: Accueil personnalisé
+      description: |
+        Six sections au plus, dans l'ordre d'affichage. Aucune n'est vide :
+        une section sans contenu est remplacée par un repli éditorial (EF-104).
+        Si la personnalisation est désactivée, l'accueil est identique pour tous
+        (EF-503) et l'en-tête `X-Personnalise` vaut `false`.
+      security: []
+      parameters:
+        - name: secteur
+          in: query
+          description: Secteur déclaré, lorsque l'appel est anonyme.
+          schema: {type: string, format: uuid}
+      responses:
+        '200':
+          description: Sections d'accueil.
+          headers:
+            X-Personnalise:
+              schema: {type: boolean}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Accueil'}
+        '429': {$ref: '#/components/responses/TropDeRequetes'}
+
+  /apps:
+    get:
+      tags: [Catalogue]
+      operationId: listApps
+      summary: Applications publiées
+      security: []
+      parameters:
+        - name: rubrique
+          in: query
+          schema: {type: string, enum: [APPLICATION, JEU]}
+        - name: categorie
+          in: query
+          schema: {type: string}
+        - name: secteur
+          in: query
+          schema: {type: string}
+        - name: tri
+          in: query
+          schema: {type: string, enum: [pertinence, recentes, populaires], default: pertinence}
+        - {$ref: '#/components/parameters/Curseur'}
+        - {$ref: '#/components/parameters/Limite'}
+      responses:
+        '200':
+          description: Liste paginée.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ListeApplications'}
+        '429': {$ref: '#/components/responses/TropDeRequetes'}
+
+  /apps/{slug}:
+    get:
+      tags: [Catalogue]
+      operationId: getApp
+      summary: Fiche d'une application
+      security: []
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema: {type: string}
+          example: lipa
+      responses:
+        '200':
+          description: Fiche complète.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ApplicationDetail'}
+        '404': {$ref: '#/components/responses/Introuvable'}
+        '410':
+          description: Application retirée du catalogue (EF-405).
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Probleme'}
+
+  /apps/{appId}/versions:
+    get:
+      tags: [Catalogue]
+      operationId: listAppVersions
+      summary: Versions publiées d'une application
+      description: Les versions retirées ou en brouillon n'apparaissent pas.
+      security: []
+      parameters:
+        - {$ref: '#/components/parameters/ApplicationId'}
+      responses:
+        '200':
+          description: Versions, de la plus récente à la plus ancienne.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items: {$ref: '#/components/schemas/VersionResume'}
+        '404': {$ref: '#/components/responses/Introuvable'}
+
+  /categories:
+    get:
+      tags: [Catalogue]
+      operationId: listCategories
+      summary: Catégories et sous-catégories
+      security: []
+      parameters:
+        - name: rubrique
+          in: query
+          schema: {type: string, enum: [APPLICATION, JEU]}
+      responses:
+        '200':
+          description: Arbre des catégories.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items: {$ref: '#/components/schemas/Categorie'}
+        '429': {$ref: '#/components/responses/TropDeRequetes'}
+
+  /sectors:
+    get:
+      tags: [Catalogue]
+      operationId: listSectors
+      summary: Secteurs d'activité
+      security: []
+      responses:
+        '200':
+          description: Liste fermée, ordonnée pour l'affichage.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items: {$ref: '#/components/schemas/Secteur'}
+        '429': {$ref: '#/components/responses/TropDeRequetes'}
+
+  /publishers/{publisherId}:
+    get:
+      tags: [Catalogue]
+      operationId: getPublisher
+      summary: Page publique d'un éditeur
+      security: []
+      parameters:
+        - name: publisherId
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      responses:
+        '200':
+          description: Éditeur et applications publiées.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/EditeurPublic'}
+        '404': {$ref: '#/components/responses/Introuvable'}
+
+  /search:
+    get:
+      tags: [Catalogue]
+      operationId: search
+      summary: Recherche
+      description: |
+        Cherche dans le nom, l'éditeur, la description et les hashtags. Les
+        suggestions apparaissent dès trois caractères. Une recherche vide
+        renvoie 422, jamais une liste complète.
+      security: []
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema: {type: string, minLength: 1, maxLength: 80}
+        - name: rubrique
+          in: query
+          schema: {type: string, enum: [APPLICATION, JEU]}
+        - name: secteur
+          in: query
+          schema: {type: string}
+        - {$ref: '#/components/parameters/Curseur'}
+        - {$ref: '#/components/parameters/Limite'}
+      responses:
+        '200':
+          description: Résultats classés par pertinence.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ListeApplications'}
+        '422': {$ref: '#/components/responses/Validation'}
+        '429': {$ref: '#/components/responses/TropDeRequetes'}
+  /apps/{appId}/versions/{versionId}/artifact:
+    get:
+      tags: [Téléchargement]
+      operationId: getArtifact
+      summary: Billet de téléchargement
+      description: |
+        Ne sert pas le fichier : renvoie une ou plusieurs URLs signées, valables
+        quinze minutes, avec la taille et l'empreinte de chaque paquet. Pour un
+        AAB, la réponse contient le jeu de splits correspondant aux
+        caractéristiques de l'appareil, à installer ensemble (RM-07).
+      security: []
+      parameters:
+        - {$ref: '#/components/parameters/ApplicationId'}
+        - name: versionId
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+        - name: abi
+          in: query
+          schema: {type: string, enum: [arm64-v8a, armeabi-v7a, x86_64]}
+        - name: densite
+          in: query
+          schema: {type: string, example: xxhdpi}
+        - name: langue
+          in: query
+          schema: {type: string, example: fr}
+      responses:
+        '200':
+          description: URLs signées et empreintes.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/BilletTelechargement'}
+        '404': {$ref: '#/components/responses/Introuvable'}
+        '409':
+          description: Appareil incompatible.
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Probleme'}
+        '410':
+          description: Version retirée ou application suspendue.
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Probleme'}
+
+  /apps/{appId}/updates:
+    get:
+      tags: [Téléchargement]
+      operationId: listUpdates
+      summary: Mises à jour disponibles
+      description: |
+        Compare les versions installées, transmises par l'appareil, aux versions
+        publiées. Une version inférieure n'est jamais proposée, car Android la
+        refuserait (RM-04).
+      parameters:
+        - {$ref: '#/components/parameters/ApplicationId'}
+        - name: versions
+          in: query
+          description: Couples `packageName:versionCode`, séparés par des virgules.
+          schema:
+            type: string
+            example: "cd.motema.lipa:204,cd.motema.ndaku:122"
+      responses:
+        '200':
+          description: Mises à jour à proposer.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items: {$ref: '#/components/schemas/MiseAJour'}
+        '401': {$ref: '#/components/responses/NonAuthentifie'}
+
+  /downloads:
+    post:
+      tags: [Téléchargement]
+      operationId: reportDownload
+      summary: Enregistrer un téléchargement
+      description: |
+        Appelé après la réception complète du fichier, jamais avant. Compté une
+        fois par appareil et par version dans une fenêtre de vingt-quatre heures
+        (RM-10) — un rejeu ne gonfle pas le compteur.
+      parameters:
+        - {$ref: '#/components/parameters/CleIdempotence'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [versionId, appareilId, octets]
+              properties:
+                versionId: {type: string, format: uuid}
+                appareilId: {type: string, format: uuid}
+                octets: {type: integer, minimum: 0}
+      responses:
+        '202':
+          description: Prise en compte.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [telechargementId, compte]
+                properties:
+                  telechargementId: {type: string, format: uuid}
+                  compte:
+                    type: boolean
+                    description: Faux si déjà compté dans les 24 heures.
+        '401': {$ref: '#/components/responses/NonAuthentifie'}
+
+  /me/reports:
+    post:
+      tags: [Signalement]
+      operationId: createReport
+      summary: Signaler une application
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [applicationId, motif]
+              properties:
+                applicationId: {type: string, format: uuid}
+                motif:
+                  type: string
+                  enum: [CONTENU, SECURITE, USURPATION, DYSFONCTIONNEMENT, AUTRE]
+                message: {type: string, maxLength: 1000}
+      responses:
+        '201':
+          description: Signalement enregistré.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Signalement'}
+        '401': {$ref: '#/components/responses/NonAuthentifie'}
+        '422': {$ref: '#/components/responses/Validation'}
+
+  /me/reports/{reportId}:
+    get:
+      tags: [Signalement]
+      operationId: getReport
+      summary: Suivre un signalement
+      description: L'auteur voit le statut, jamais l'identité du modérateur.
+      parameters:
+        - name: reportId
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      responses:
+        '200':
+          description: Signalement et son état.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Signalement'}
+        '401': {$ref: '#/components/responses/NonAuthentifie'}
+        '404': {$ref: '#/components/responses/Introuvable'}
+
+  /console/sessions:
+    post:
+      tags: [Authentification]
+      operationId: openConsoleSession
+      summary: Ouvrir une session de console
+      description: |
+        Connexion des comptes de console (éditeurs et équipe Motema) par
+        courriel et mot de passe. Le jeton renvoyé porte l'audience `console`,
+        vaut huit heures, et n'ouvre aucune route `/me`. Ajouté en version 1.1 :
+        le contrat 1.0 décrivait la création d'un compte éditeur sans décrire
+        sa connexion.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, motDePasse]
+              properties:
+                email: {type: string, format: email}
+                motDePasse: {type: string, minLength: 8}
+      responses:
+        '200':
+          description: Session ouverte.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [accessToken, expiresIn, compte]
+                properties:
+                  accessToken: {type: string}
+                  expiresIn: {type: integer, example: 28800}
+                  compte:
+                    type: object
+                    properties:
+                      id: {type: string, format: uuid}
+                      email: {type: string, format: email}
+                      nom: {type: string}
+                      role:
+                        type: string
+                        enum: [SUPER_ADMIN, ADMIN, RESP_VALIDATION, TESTEUR, MODERATEUR, CATALOGUE, ANALYSTE, EDITEUR]
+                      editeurId:
+                        type: [string, 'null']
+                        format: uuid
+        '401': {$ref: '#/components/responses/NonAuthentifie'}
+        '422': {$ref: '#/components/responses/Validation'}
+
+  /dev/accounts:
+    post:
+      tags: [Console éditeur]
+      operationId: createDeveloperAccount
+      summary: Créer un compte éditeur
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CompteEditeurCreation'}
+      responses:
+        '201':
+          description: Compte créé, en attente de vérification.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CompteEditeur'}
+        '409':
+          description: Courriel ou téléphone déjà utilisé.
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Probleme'}
+        '422': {$ref: '#/components/responses/Validation'}
+
+  /dev/me:
+    get:
+      tags: [Console éditeur]
+      operationId: getDeveloperAccount
+      summary: Compte éditeur courant
+      security:
+        - console: []
+      responses:
+        '200':
+          description: Compte et état de vérification.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CompteEditeur'}
+        '401': {$ref: '#/components/responses/NonAuthentifie'}
+    patch:
+      tags: [Console éditeur]
+      operationId: updateDeveloperAccount
+      summary: Modifier le profil éditeur
+      security:
+        - console: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                nomPublic: {type: string, maxLength: 80}
+                description: {type: string, maxLength: 600}
+                siteInternet: {type: string, format: uri}
+                logoUrl: {type: string, format: uri}
+      responses:
+        '200':
+          description: Profil mis à jour.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CompteEditeur'}
+        '401': {$ref: '#/components/responses/NonAuthentifie'}
+        '403':
+          description: Compte non vérifié, modification du nom public refusée.
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Probleme'}
+
+  /dev/apps:
+    get:
+      tags: [Console éditeur]
+      operationId: listDeveloperApps
+      summary: Applications de l'éditeur
+      security:
+        - console: []
+      responses:
+        '200':
+          description: Applications, quel que soit leur statut.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items: {$ref: '#/components/schemas/ApplicationEditeur'}
+        '401': {$ref: '#/components/responses/NonAuthentifie'}
+    post:
+      tags: [Console éditeur]
+      operationId: createApp
+      summary: Créer une application
+      description: L'identifiant de paquet est définitif et unique sur la plateforme.
+      security:
+        - console: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [nom, packageName, rubrique, categorieId]
+              properties:
+                nom: {type: string, maxLength: 60}
+                packageName:
+                  type: string
+                  pattern: '^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$'
+                  example: cd.motema.lipa
+                rubrique: {type: string, enum: [APPLICATION, JEU]}
+                categorieId: {type: string, format: uuid}
+                sousCategorieId: {type: string, format: uuid}
+                descriptionCourte: {type: string, maxLength: 80}
+                secteurs:
+                  type: array
+                  items: {type: string, format: uuid}
+      responses:
+        '201':
+          description: Application créée en brouillon.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ApplicationEditeur'}
+        '409':
+          description: Identifiant de paquet déjà pris (PKG_TAKEN).
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Probleme'}
+        '422': {$ref: '#/components/responses/Validation'}
+
+  /dev/apps/{appId}:
+    get:
+      tags: [Console éditeur]
+      operationId: getDeveloperApp
+      summary: Détail d'une application
+      description: |
+        Fiche complète, versions tous statuts et vingt dernières soumissions.
+        Ajouté en version 1.1 : la console ne pouvait pas afficher les versions
+        d'un brouillon sans cette route.
+      security:
+        - console: []
+      parameters:
+        - $ref: '#/components/parameters/ApplicationId'
+      responses:
+        '200':
+          description: Application, versions et soumissions.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApplicationEditeur'
+                  - type: object
+                    properties:
+                      versions:
+                        type: array
+                        items: {$ref: '#/components/schemas/VersionResume'}
+                      soumissions:
+                        type: array
+                        items: {$ref: '#/components/schemas/Soumission'}
+        '404': {$ref: '#/components/responses/Introuvable'}
+
+    patch:
+      tags: [Console éditeur]
+      operationId: updateApp
+      summary: Modifier la fiche
+      security:
+        - console: []
+      parameters:
+        - {$ref: '#/components/parameters/ApplicationId'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                nom: {type: string, maxLength: 60}
+                descriptionCourte: {type: string, maxLength: 80}
+                descriptionLongue: {type: string, maxLength: 4000}
+                hashtags:
+                  type: array
+                  maxItems: 12
+                  items: {type: string, maxLength: 24}
+                secteurs:
+                  type: array
+                  items: {type: string, format: uuid}
+                politiqueConfidentialite: {type: string, format: uri}
+      responses:
+        '200':
+          description: Fiche mise à jour.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ApplicationEditeur'}
+        '403': {$ref: '#/components/responses/Interdit'}
+        '404': {$ref: '#/components/responses/Introuvable'}
+
+  /dev/apps/{appId}/versions:
+    post:
+      tags: [Console éditeur]
+      operationId: createVersion
+      summary: Ouvrir une version
+      description: |
+        Le code de version doit être strictement supérieur au dernier code
+        publié du même paquet (RM-04). Un code déjà utilisé, même par une
+        version retirée, est refusé.
+      security:
+        - console: []
+      parameters:
+        - {$ref: '#/components/parameters/ApplicationId'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [versionName, versionCode, minSdk]
+              properties:
+                versionName: {type: string, example: "2.5.0"}
+                versionCode: {type: integer, minimum: 1, example: 205}
+                minSdk: {type: integer, minimum: 26, example: 26}
+                targetSdk: {type: integer, example: 35}
+                abis:
+                  type: array
+                  items: {type: string, enum: [arm64-v8a, armeabi-v7a, x86_64]}
+                langues:
+                  type: array
+                  items: {type: string}
+                notes: {type: string, maxLength: 500}
+      responses:
+        '201':
+          description: Version en brouillon.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/VersionResume'}
+        '409':
+          description: Code de version déjà utilisé (VERSION_CONFLICT).
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Probleme'}
+
+  /dev/apps/{appId}/versions/{versionId}:
+    delete:
+      tags: [Console éditeur]
+      operationId: deleteVersion
+      summary: Supprimer une version jamais soumise
+      description: |
+        Seule une version en brouillon, jamais soumise, peut être supprimée
+        (EF-207). Une version publiée ne disparaît pas, elle est retirée par une
+        décision, jamais effacée.
+      security:
+        - console: []
+      parameters:
+        - {$ref: '#/components/parameters/ApplicationId'}
+        - name: versionId
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      responses:
+        '204': {description: Version supprimée.}
+        '409':
+          description: Version déjà soumise (TRANSITION_FORBIDDEN).
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Probleme'}
+
+  /dev/versions/{versionId}/upload-url:
+    post:
+      tags: [Console éditeur]
+      operationId: createUploadUrl
+      summary: Demander une URL de téléversement
+      description: |
+        Le fichier va directement au stockage objet, pas au travers de l'API,
+        car un paquet peut peser deux gigaoctets. La réponse contient l'URL
+        signée, la méthode et les en-têtes à renvoyer tels quels.
+      security:
+        - console: []
+      parameters:
+        - {$ref: '#/components/parameters/VersionId'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [sha256, tailleOctets]
+              properties:
+                sha256:
+                  type: string
+                  pattern: '^[a-f0-9]{64}$'
+                tailleOctets: {type: integer, maximum: 2147483648}
+                contentType:
+                  type: string
+                  enum: [application/vnd.android.package-archive, application/octet-stream]
+      responses:
+        '201':
+          description: URL signée, valable une heure.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [uploadId, url, methode, entetes, expireLe]
+                properties:
+                  uploadId: {type: string, format: uuid}
+                  url: {type: string, format: uri}
+                  methode: {type: string, enum: [PUT]}
+                  entetes:
+                    type: object
+                    additionalProperties: {type: string}
+                  expireLe: {type: string, format: date-time}
+        '413':
+          description: Fichier au-delà de 2 Go.
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Probleme'}
+        '422': {$ref: '#/components/responses/Validation'}
+
+  /dev/versions/{versionId}/upload-complete:
+    post:
+      tags: [Console éditeur]
+      operationId: completeUpload
+      summary: Confirmer le téléversement
+      description: |
+        L'API vérifie l'empreinte annoncée, lit la signature du paquet et
+        enregistre l'artefact. Une empreinte différente supprime le fichier et
+        répond 422, et rien n'est conservé.
+      security:
+        - console: []
+      parameters:
+        - {$ref: '#/components/parameters/VersionId'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [uploadId]
+              properties:
+                uploadId: {type: string, format: uuid}
+      responses:
+        '200':
+          description: Artefact enregistré.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Artefact'}
+        '422':
+          description: Empreinte différente ou signature illisible (SIG_MISMATCH).
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Probleme'}
+
+  /dev/versions/{versionId}/submit:
+    post:
+      tags: [Console éditeur]
+      operationId: submitVersion
+      summary: Envoyer en validation
+      description: |
+        Crée une soumission et la place en vérification automatique. La réponse
+        porte la référence de suivi. Une version déjà soumise ne peut pas l'être
+        deux fois, la seconde tentative répond 409.
+      security:
+        - console: []
+      parameters:
+        - {$ref: '#/components/parameters/VersionId'}
+        - {$ref: '#/components/parameters/CleIdempotence'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [declarationDroits]
+              properties:
+                declarationDroits: {type: boolean, const: true}
+                pointsDeTest:
+                  type: array
+                  maxItems: 5
+                  description: Cinq fonctionnalités que le validateur doit vérifier.
+                  items: {type: string, maxLength: 120}
+      responses:
+        '202':
+          description: Soumission créée.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Soumission'}
+        '409':
+          description: Version déjà soumise ou incomplète.
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Probleme'}
+        '422': {$ref: '#/components/responses/Validation'}
+
+  /dev/submissions:
+    get:
+      tags: [Console éditeur]
+      operationId: listDeveloperSubmissions
+      summary: Soumissions de l'éditeur
+      security:
+        - console: []
+      parameters:
+        - name: statut
+          in: query
+          schema: {$ref: '#/components/schemas/StatutSoumission'}
+        - {$ref: '#/components/parameters/Curseur'}
+        - {$ref: '#/components/parameters/Limite'}
+      responses:
+        '200':
+          description: Soumissions paginées.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items: {$ref: '#/components/schemas/Soumission'}
+        '401': {$ref: '#/components/responses/NonAuthentifie'}
+
+  /dev/submissions/{submissionId}:
+    get:
+      tags: [Console éditeur]
+      operationId: getDeveloperSubmission
+      summary: Détail d'une soumission
+      description: Contrôles, observations et rapport de test téléchargeable.
+      security:
+        - console: []
+      parameters:
+        - {$ref: '#/components/parameters/SoumissionId'}
+      responses:
+        '200':
+          description: Soumission détaillée.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SoumissionDetail'}
+        '404': {$ref: '#/components/responses/Introuvable'}
+
+  /dev/submissions/{submissionId}/messages:
+    post:
+      tags: [Console éditeur]
+      operationId: replyToSubmission
+      summary: Répondre à une observation
+      security:
+        - console: []
+      parameters:
+        - {$ref: '#/components/parameters/SoumissionId'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [corps]
+              properties:
+                corps: {type: string, minLength: 1, maxLength: 2000}
+      responses:
+        '201':
+          description: Message ajouté.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Message'}
+        '409':
+          description: Soumission close, la réponse est refusée.
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Probleme'}
+  /admin/users:
+    get:
+      tags: [Administration]
+      operationId: listUsers
+      summary: Comptes utilisateurs
+      security:
+        - console: []
+      parameters:
+        - name: q
+          in: query
+          description: Numéro ou nom.
+          schema: {type: string}
+        - name: statut
+          in: query
+          schema: {type: string, enum: [ACTIF, SUSPENDU]}
+        - {$ref: '#/components/parameters/Curseur'}
+        - {$ref: '#/components/parameters/Limite'}
+      responses:
+        '200':
+          description: Comptes paginés. Le numéro est masqué sauf pour les rôles habilités.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items: {$ref: '#/components/schemas/UtilisateurAdmin'}
+        '403': {$ref: '#/components/responses/Interdit'}
+
+  /admin/users/{userId}/suspend:
+    post:
+      tags: [Administration]
+      operationId: suspendUser
+      summary: Suspendre ou réactiver un compte
+      description: La suspension coupe l'accès, sans effacer les données (EF-401).
+      security:
+        - console: []
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [suspendu, motif]
+              properties:
+                suspendu: {type: boolean}
+                motif: {type: string, maxLength: 500}
+      responses:
+        '204': {description: État appliqué et journalisé.}
+        '403': {$ref: '#/components/responses/Interdit'}
+        '404': {$ref: '#/components/responses/Introuvable'}
+
+  /admin/publishers:
+    get:
+      tags: [Administration]
+      operationId: listPublishersForReview
+      summary: Dossiers éditeurs
+      security:
+        - console: []
+      parameters:
+        - name: statut
+          in: query
+          schema: {type: string, enum: [EN_ATTENTE, VERIFIE, REFUSE, SUSPENDU]}
+      responses:
+        '200':
+          description: Dossiers avec l'état des pièces.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items: {$ref: '#/components/schemas/DossierEditeur'}
+        '403': {$ref: '#/components/responses/Interdit'}
+
+  /admin/publishers/{publisherId}/verify:
+    post:
+      tags: [Administration]
+      operationId: verifyPublisher
+      summary: Vérifier ou refuser un éditeur
+      description: Un refus exige un motif, notifié à l'éditeur.
+      security:
+        - console: []
+      parameters:
+        - name: publisherId
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [decision, motif]
+              properties:
+                decision: {type: string, enum: [VERIFIE, REFUSE]}
+                motif: {type: string, maxLength: 500}
+      responses:
+        '204': {description: Décision enregistrée.}
+        '403': {$ref: '#/components/responses/Interdit'}
+        '422': {$ref: '#/components/responses/Validation'}
+
+  /admin/submissions:
+    get:
+      tags: [Administration]
+      operationId: listSubmissions
+      summary: File de validation
+      description: |
+        Triée par âge décroissant par défaut. Le délai cible est de 48 heures
+        ouvrées ; l'âge affiché permet de repérer les dépassements.
+      security:
+        - console: []
+      parameters:
+        - name: statut
+          in: query
+          schema: {$ref: '#/components/schemas/StatutSoumission'}
+        - name: affecteA
+          in: query
+          schema: {type: string, format: uuid}
+        - name: ageMinHeures
+          in: query
+          schema: {type: integer, minimum: 0}
+      responses:
+        '200':
+          description: Soumissions de la file.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items: {$ref: '#/components/schemas/SoumissionAdmin'}
+        '403': {$ref: '#/components/responses/Interdit'}
+
+  /admin/team:
+    get:
+      tags: [Administration]
+      operationId: listTeam
+      summary: Comptes de console actifs
+      description: |
+        Comptes internes pouvant recevoir une soumission. Sert à l'affectation ;
+        les comptes éditeurs sont exclus.
+      security:
+        - console: []
+      responses:
+        '200':
+          description: Comptes internes.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: {type: string, format: uuid}
+                        nom: {type: string}
+                        email: {type: string, format: email}
+                        role: {type: string}
+        '403': {$ref: '#/components/responses/Interdit'}
+
+  /admin/submissions/{submissionId}:
+    get:
+      tags: [Administration]
+      operationId: getSubmissionDetail
+      summary: Détail d'une soumission
+      description: |
+        Résumé, contrôles, décision et échanges, avec la liste des comptes
+        internes à qui l'affecter. Ajouté en version 1.1.
+      security:
+        - console: []
+      parameters:
+        - $ref: '#/components/parameters/SoumissionId'
+      responses:
+        '200':
+          description: Soumission détaillée.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id: {type: string, format: uuid}
+                  reference: {type: string}
+                  statut: {$ref: '#/components/schemas/StatutSoumission'}
+                  applicationNom: {type: string}
+                  editeurNom: {type: string}
+                  versionNom: {type: string}
+                  controles:
+                    type: array
+                    items: {$ref: '#/components/schemas/Controle'}
+                  decision:
+                    oneOf:
+                      - $ref: '#/components/schemas/Decision'
+                      - type: 'null'
+                  messages:
+                    type: array
+                    items: {$ref: '#/components/schemas/Message'}
+                  equipe:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: {type: string, format: uuid}
+                        nom: {type: string}
+                        role: {type: string}
+        '404': {$ref: '#/components/responses/Introuvable'}
+
+  /admin/submissions/{submissionId}/assign:
+    put:
+      tags: [Administration]
+      operationId: assignSubmission
+      summary: Affecter une soumission à un testeur
+      security:
+        - console: []
+      parameters:
+        - {$ref: '#/components/parameters/SoumissionId'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [testeurId]
+              properties:
+                testeurId:
+                  type: string
+                  format: uuid
+                  description: Compte de console ayant le rôle « testeur ».
+      responses:
+        '204': {description: Affectation enregistrée.}
+        '403': {$ref: '#/components/responses/Interdit'}
+        '409':
+          description: Le compte visé n'a pas le rôle attendu.
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Probleme'}
+
+  /admin/submissions/{submissionId}/decision:
+    post:
+      tags: [Administration]
+      operationId: decideSubmission
+      summary: Prendre une décision
+      description: |
+        Trois issues — approbation, correction demandée, rejet. Le motif est
+        obligatoire ; la décision est immuable et journalisée. L'approbation
+        déclenche la publication, dans la minute ou à l'heure planifiée.
+      security:
+        - console: []
+      parameters:
+        - {$ref: '#/components/parameters/SoumissionId'}
+        - {$ref: '#/components/parameters/CleIdempotence'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [resultat, motifCode, commentaire]
+              properties:
+                resultat:
+                  type: string
+                  enum: [APPROUVER, CORRECTION, REJETER]
+                motifCode:
+                  type: string
+                  enum: [CONFORME, ANOMALIE_FONCTIONNELLE, SECURITE, INFORMATIONS_INEXACTES, CONTENU, DROITS]
+                commentaire: {type: string, minLength: 10, maxLength: 2000}
+                publicationPlanifiee:
+                  type: string
+                  format: date-time
+      responses:
+        '201':
+          description: Décision enregistrée.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Decision'}
+        '409':
+          description: Soumission déjà décidée (TRANSITION_FORBIDDEN).
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Probleme'}
+        '422': {$ref: '#/components/responses/Validation'}
+
+  /admin/catalog:
+    get:
+      tags: [Administration]
+      operationId: listCatalogNodes
+      summary: Catégories, secteurs et sélections
+      security:
+        - console: []
+      parameters:
+        - name: type
+          in: query
+          schema: {type: string, enum: [CATEGORIE, SECTEUR, SELECTION]}
+      responses:
+        '200':
+          description: Nœuds de catalogue.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items: {$ref: '#/components/schemas/NoeudCatalogue'}
+        '403': {$ref: '#/components/responses/Interdit'}
+    post:
+      tags: [Administration]
+      operationId: createCatalogNode
+      summary: Créer une catégorie ou une sélection
+      description: La création prend effet immédiatement, sans redéploiement (EF-403).
+      security:
+        - console: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [type, libelle]
+              properties:
+                type: {type: string, enum: [CATEGORIE, SECTEUR, SELECTION]}
+                libelle: {type: string, maxLength: 80}
+                parentId: {type: string, format: uuid}
+                rubrique: {type: string, enum: [APPLICATION, JEU]}
+      responses:
+        '201':
+          description: Nœud créé.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/NoeudCatalogue'}
+        '403': {$ref: '#/components/responses/Interdit'}
+        '422': {$ref: '#/components/responses/Validation'}
+
+  /admin/reports:
+    get:
+      tags: [Administration]
+      operationId: listReports
+      summary: Signalements
+      description: Regroupés par application et par motif ; une décision vaut pour le groupe.
+      security:
+        - console: []
+      parameters:
+        - name: statut
+          in: query
+          schema: {type: string, enum: [OUVERT, EN_EXAMEN, TRAITE, REJETE]}
+      responses:
+        '200':
+          description: Signalements groupés.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items: {$ref: '#/components/schemas/SignalementAdmin'}
+        '403': {$ref: '#/components/responses/Interdit'}
+
+  /admin/reports/{reportId}/resolve:
+    post:
+      tags: [Administration]
+      operationId: resolveReport
+      summary: Traiter un signalement
+      description: |
+        Clôt un signalement. L'auteur est notifié du statut, sans aucune
+        information sur le modérateur. Une décision vaut pour le groupe de
+        signalements de même motif sur la même application.
+      security:
+        - console: []
+      parameters:
+        - name: reportId
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [statut, motif]
+              properties:
+                statut: {type: string, enum: [TRAITE, REJETE]}
+                motif: {type: string, maxLength: 500}
+      responses:
+        '204': {description: Signalement clos et auteur notifié.}
+        '403': {$ref: '#/components/responses/Interdit'}
+        '404': {$ref: '#/components/responses/Introuvable'}
+
+  /admin/apps/{appId}/suspend:
+    post:
+      tags: [Administration]
+      operationId: suspendApp
+      summary: Suspendre ou réintégrer une application
+      description: |
+        La suspension retire l'application du catalogue et bloque les mises à
+        jour ; elle n'est jamais désinstallée chez l'utilisateur (RM-09).
+      security:
+        - console: []
+      parameters:
+        - {$ref: '#/components/parameters/ApplicationId'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [suspendue, motif]
+              properties:
+                suspendue: {type: boolean}
+                motif: {type: string, maxLength: 500}
+      responses:
+        '204':
+          description: État appliqué, journalisé et notifié à l'éditeur.
+        '403': {$ref: '#/components/responses/Interdit'}
+        '404': {$ref: '#/components/responses/Introuvable'}
+
+  /admin/stats:
+    get:
+      tags: [Administration]
+      operationId: getStats
+      summary: Indicateurs de la plateforme
+      security:
+        - console: []
+      parameters:
+        - name: periode
+          in: query
+          schema: {type: string, enum: [7j, 30j, 90j], default: 30j}
+      responses:
+        '200':
+          description: Compteurs et entonnoir de validation.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Statistiques'}
+        '403': {$ref: '#/components/responses/Interdit'}
+
+  /admin/audit:
+    get:
+      tags: [Administration]
+      operationId: listAudit
+      summary: Journal d'audit
+      description: En ajout seul. Aucune route n'expose de mise à jour ni de suppression.
+      security:
+        - console: []
+      parameters:
+        - name: acteur
+          in: query
+          schema: {type: string, format: uuid}
+        - name: cible
+          in: query
+          schema: {type: string}
+        - name: depuis
+          in: query
+          schema: {type: string, format: date-time}
+        - {$ref: '#/components/parameters/Curseur'}
+        - {$ref: '#/components/parameters/Limite'}
+      responses:
+        '200':
+          description: Entrées paginées, la plus récente d'abord.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items: {$ref: '#/components/schemas/EntreeAudit'}
+        '403': {$ref: '#/components/responses/Interdit'}
+
+  /internal/scan-callback:
+    post:
+      tags: [Interne]
+      operationId: scanCallback
+      summary: Retour de l'atelier d'analyse
+      description: |
+        Appelé par l'atelier isolé, jamais par un client. Authentification par
+        signature partagée (`X-Motema-Signature`), pas par jeton.
+      security: []
+      parameters:
+        - name: X-Motema-Signature
+          in: header
+          required: true
+          schema: {type: string}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [soumissionId, controle, verdict]
+              properties:
+                soumissionId: {type: string, format: uuid}
+                controle: {type: string, enum: [AUTO, SECURITE, TEST_ISOLE]}
+                verdict: {type: string, enum: [CONFORME, ANOMALIE, ECHEC]}
+                details:
+                  type: object
+                  additionalProperties: true
+                rapportUrl: {type: string, format: uri}
+      responses:
+        '204': {description: Contrôle enregistré.}
+        '401': {$ref: '#/components/responses/NonAuthentifie'}
+
+  /internal/publish:
+    post:
+      tags: [Interne]
+      operationId: publishSubmission
+      summary: Publier une soumission approuvée
+      description: |
+        Idempotent. Refuse toute soumission sans décision d'approbation ; c'est
+        le seul chemin de publication (RM-08).
+      security: []
+      parameters:
+        - name: X-Motema-Signature
+          in: header
+          required: true
+          schema: {type: string}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [soumissionId]
+              properties:
+                soumissionId: {type: string, format: uuid}
+      responses:
+        '200':
+          description: Publication effectuée ou déjà faite.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [publiee, dejaPubliee]
+                properties:
+                  publiee: {type: boolean}
+                  dejaPubliee: {type: boolean}
+        '409':
+          description: Aucune décision d'approbation (TRANSITION_FORBIDDEN).
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Probleme'}
+
+  /internal/reindex:
+    post:
+      tags: [Interne]
+      operationId: reindex
+      summary: Reconstruire l'index de recherche
+      security: []
+      parameters:
+        - name: X-Motema-Signature
+          in: header
+          required: true
+          schema: {type: string}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [portee]
+              properties:
+                portee: {type: string, enum: [TOUT, APPLICATION, EDITEUR]}
+                cibleId: {type: string, format: uuid}
+      responses:
+        '202': {description: Reconstruction planifiée.}
+        '401': {$ref: '#/components/responses/NonAuthentifie'}
+
+
+  /apps/{appId}/avis:
+    get:
+      tags: [Catalogue]
+      operationId: listAppReviews
+      summary: Avis et réponses d'une application
+      description: Public. Les avis racines portent une note de 1 à 5 cœurs ; les réponses sont imbriquées.
+      parameters:
+        - {name: appId, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Note moyenne, nombre d'avis racines et fils de discussion.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  note: {type: number, example: 4.7}
+                  nombre: {type: integer, example: 4}
+                  avis:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: {type: string, format: uuid}
+                        parentId: {type: [string, 'null'], format: uuid}
+                        utilisateurId: {type: string, format: uuid}
+                        auteur: {type: string}
+                        note: {type: [integer, 'null'], minimum: 1, maximum: 5}
+                        texte: {type: [string, 'null']}
+                        creeLe: {type: string, format: date-time}
+                        reponses: {type: array, items: {type: object, additionalProperties: true}}
+        '404': {$ref: '#/components/responses/Introuvable'}
+    post:
+      tags: [Avis]
+      operationId: createAppReview
+      summary: Déposer un avis ou répondre
+      security:
+        - utilisateur: []
+      parameters:
+        - {name: appId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                note: {type: integer, minimum: 1, maximum: 5}
+                texte: {type: string, maxLength: 2000}
+                parentId: {type: string, format: uuid}
+              description: La note est obligatoire pour un avis racine ; parentId transforme l'envoi en réponse.
+      responses:
+        '201': {description: Avis créé.}
+        '401': {$ref: '#/components/responses/NonAuthentifie'}
+        '409': {description: Un avis racine existe déjà pour ce compte (DEJA_NOTE).}
+        '422': {$ref: '#/components/responses/Validation'}
+
+  /apps/{appId}/avis/{avisId}:
+    patch:
+      tags: [Avis]
+      operationId: updateAppReview
+      summary: Modifier son avis
+      security:
+        - utilisateur: []
+      parameters:
+        - {name: appId, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: avisId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                note: {type: integer, minimum: 1, maximum: 5}
+                texte: {type: string, maxLength: 2000}
+      responses:
+        '200': {description: Avis modifié.}
+        '403': {description: Avis d'un autre utilisateur.}
+        '404': {$ref: '#/components/responses/Introuvable'}
+    delete:
+      tags: [Avis]
+      operationId: deleteAppReview
+      summary: Supprimer son avis
+      security:
+        - utilisateur: []
+      parameters:
+        - {name: appId, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: avisId, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '204': {description: 'Avis supprimé, réponses comprises.'}
+        '403': {description: Avis d'un autre utilisateur.}
+        '404': {$ref: '#/components/responses/Introuvable'}
+
+  /dev/assets:
+    post:
+      tags: [Console éditeur]
+      operationId: uploadDeveloperAsset
+      summary: Téléverser un logo ou une capture
+      security:
+        - console: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [type, data]
+              properties:
+                type: {type: string, enum: [image/png, image/jpeg, image/webp]}
+                data: {type: string, description: 'Contenu base64, 5 Mo maximum décodé'}
+                nom: {type: string, maxLength: 120}
+      responses:
+        '201': {description: 'Visuel stocké, URL publique renvoyée.'}
+        '413': {description: Visuel trop lourd.}
+        '422': {$ref: '#/components/responses/Validation'}
+
+  /dev/videos:
+    post:
+      tags: [Console éditeur]
+      operationId: uploadDeveloperVideo
+      summary: Téléverser une vidéo de présentation
+      security:
+        - console: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [type, data]
+              properties:
+                type: {type: string, enum: [video/mp4, video/webm, video/quicktime]}
+                data: {type: string, description: 'Contenu base64, 20 Mo maximum décodé'}
+                nom: {type: string, maxLength: 160}
+      responses:
+        '201': {description: 'Vidéo stockée, URL publique renvoyée.'}
+        '413': {description: Vidéo trop lourde.}
+        '422': {$ref: '#/components/responses/Validation'}
+
+  /admin/promotions:
+    get:
+      tags: [Administration]
+      operationId: listPromotions
+      summary: Applications publiées et leur mise en avant
+      security:
+        - console: []
+      responses:
+        '200':
+          description: Jusqu'à dix rangs de promotion.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: {type: string, format: uuid}
+                        nom: {type: string}
+                        slug: {type: string}
+                        rang: {type: [integer, 'null']}
+                        jusqua: {type: [string, 'null'], format: date-time}
+                        avis: {type: integer}
+        '401': {$ref: '#/components/responses/NonAuthentifie'}
+
+  /admin/apps/{appId}/promotion:
+    put:
+      tags: [Administration]
+      operationId: setPromotion
+      summary: Définir ou retirer une mise en avant
+      security:
+        - console: []
+      parameters:
+        - {name: appId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [rang, jusqua]
+              properties:
+                rang: {type: [integer, 'null'], minimum: 1, maximum: 10}
+                jusqua: {type: [string, 'null'], format: date-time}
+      responses:
+        '200': {description: Promotion enregistrée.}
+        '401': {$ref: '#/components/responses/NonAuthentifie'}
+        '422': {$ref: '#/components/responses/Validation'}
+
+  /admin/parametres:
+    get:
+      tags: [Administration]
+      operationId: getSettings
+      summary: Catégories, secteurs, sélections et réglages
+      security:
+        - console: []
+      responses:
+        '200':
+          description: Paramètres de la plateforme.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  categories: {type: array, items: {type: object, additionalProperties: true}}
+                  secteurs: {type: array, items: {type: object, additionalProperties: true}}
+                  selections: {type: array, items: {type: object, additionalProperties: true}}
+                  systeme: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/NonAuthentifie'}
+
+  /admin/categories:
+    post:
+      tags: [Administration]
+      operationId: createCategory
+      summary: Créer une catégorie
+      security:
+        - console: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [libelle, rubrique]
+              properties:
+                libelle: {type: string, minLength: 2, maxLength: 60}
+                rubrique: {type: string, enum: [APPLICATION, JEU]}
+                parentId: {type: [string, 'null'], format: uuid}
+      responses:
+        '201': {description: Catégorie créée.}
+        '401': {$ref: '#/components/responses/NonAuthentifie'}
+        '422': {$ref: '#/components/responses/Validation'}
+
+  /admin/sectors:
+    post:
+      tags: [Administration]
+      operationId: createSector
+      summary: Créer un secteur d'activité
+      security:
+        - console: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [libelle]
+              properties:
+                libelle: {type: string, minLength: 2, maxLength: 60}
+      responses:
+        '201': {description: Secteur créé.}
+        '401': {$ref: '#/components/responses/NonAuthentifie'}
+        '409': {description: Libellé déjà présent.}
+        '422': {$ref: '#/components/responses/Validation'}
+
+
+  /admin/avis:
+    get:
+      tags: [Administration]
+      operationId: listReviewsForModeration
+      summary: Derniers avis à modérer
+      security:
+        - console: []
+      responses:
+        '200':
+          description: Avis récents, y compris masqués.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: {type: array, items: {type: object, additionalProperties: true}}
+        '401': {$ref: '#/components/responses/NonAuthentifie'}
+
+  /admin/avis/{avisId}/masquer:
+    post:
+      tags: [Administration]
+      operationId: hideReview
+      summary: Masquer ou rétablir un avis
+      security:
+        - console: []
+      parameters:
+        - {name: avisId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [masque]
+              properties:
+                masque: {type: boolean}
+      responses:
+        '200': {description: État de l'avis mis à jour.}
+        '401': {$ref: '#/components/responses/NonAuthentifie'}
+
+  /admin/categories/{id}:
+    patch:
+      tags: [Administration]
+      operationId: updateCategory
+      summary: Modifier une catégorie
+      security:
+        - console: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                libelle: {type: string, minLength: 2, maxLength: 60}
+                rubrique: {type: string, enum: [APPLICATION, JEU]}
+                ordre: {type: integer, minimum: 0}
+      responses:
+        '200': {description: Catégorie modifiée.}
+        '401': {$ref: '#/components/responses/NonAuthentifie'}
+    delete:
+      tags: [Administration]
+      operationId: deleteCategory
+      summary: Supprimer une catégorie vide
+      security:
+        - console: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '204': {description: Catégorie supprimée.}
+        '409': {description: Catégorie encore utilisée.}
+        '401': {$ref: '#/components/responses/NonAuthentifie'}
+
+  /admin/sectors/{id}:
+    patch:
+      tags: [Administration]
+      operationId: updateSector
+      summary: Modifier un secteur
+      security:
+        - console: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                libelle: {type: string, minLength: 2, maxLength: 60}
+                actif: {type: boolean}
+                ordre: {type: integer, minimum: 0}
+      responses:
+        '200': {description: Secteur modifié.}
+        '401': {$ref: '#/components/responses/NonAuthentifie'}
+    delete:
+      tags: [Administration]
+      operationId: deleteSector
+      summary: Supprimer un secteur inutilisé
+      security:
+        - console: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '204': {description: Secteur supprimé.}
+        '409': {description: Secteur encore utilisé.}
+        '401': {$ref: '#/components/responses/NonAuthentifie'}
+
+components:
+  securitySchemes:
+    utilisateur:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Jeton d'application, audience `app`, durée 15 minutes.
+    console:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: |
+        Jeton de console, audience `console`, durée 8 heures, second facteur
+        exigé à la connexion. Un jeton de console ne donne accès à aucune route
+        `/me` ; un jeton d'application ne donne accès à aucune route `/dev` ni
+        `/admin`.
+
+  parameters:
+    Curseur:
+      name: cursor
+      in: query
+      description: Curseur opaque renvoyé par la page précédente.
+      schema: {type: string}
+    Limite:
+      name: limit
+      in: query
+      schema: {type: integer, minimum: 1, maximum: 100, default: 20}
+    ApplicationId:
+      name: appId
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+    VersionId:
+      name: versionId
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+    SoumissionId:
+      name: submissionId
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+    CleIdempotence:
+      name: Idempotency-Key
+      in: header
+      required: false
+      description: UUID. Rejouer avec la même clé renvoie la première réponse.
+      schema: {type: string, format: uuid}
+
+  responses:
+    Validation:
+      description: Donnée invalide ; `fields` dit quel champ.
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Probleme'}
+    NonAuthentifie:
+      description: Jeton absent, expiré ou révoqué.
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Probleme'}
+    Interdit:
+      description: Rôle ou périmètre insuffisant.
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Probleme'}
+    Introuvable:
+      description: Ressource absente, ou hors du périmètre de l'appelant.
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Probleme'}
+    TropDeRequetes:
+      description: Débit dépassé ; voir `Retry-After`.
+      headers:
+        Retry-After:
+          schema: {type: integer}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Probleme'}
+
+  schemas:
+    Probleme:
+      type: object
+      required: [type, title, status, code]
+      properties:
+        type: {type: string, format: uri}
+        title: {type: string}
+        status: {type: integer}
+        code:
+          type: string
+          enum:
+            - VALIDATION_FAILED
+            - UNAUTHENTICATED
+            - TOKEN_EXPIRED
+            - FORBIDDEN
+            - NOT_FOUND
+            - PKG_TAKEN
+            - VERSION_CONFLICT
+            - SIG_MISMATCH
+            - MIN_SDK_UNSUPPORTED
+            - QUOTA_EXCEEDED
+            - APP_SUSPENDED
+            - TRANSITION_FORBIDDEN
+            - RATE_LIMITED
+            - INTERNAL
+        detail: {type: string}
+        instance: {type: string}
+        requestId: {type: string}
+        fields:
+          type: object
+          additionalProperties: {type: string}
+      additionalProperties: true
+
+    Page:
+      type: object
+      required: [hasMore]
+      properties:
+        nextCursor:
+          type: [string, 'null']
+        hasMore: {type: boolean}
+        total:
+          type: [integer, 'null']
+
+    Appareil:
+      type: object
+      required: [modele, niveauApi, abi]
+      properties:
+        modele: {type: string, example: "Tecno Spark 20"}
+        niveauApi: {type: integer, example: 33}
+        abi: {type: string, enum: [arm64-v8a, armeabi-v7a, x86_64]}
+        densite: {type: string, example: xxhdpi}
+        langue: {type: string, example: fr}
+        empreinte:
+          type: string
+          description: Identifiant local, salé, non réversible.
+
+    Jetons:
+      type: object
+      required: [accessToken, refreshToken, expiresIn]
+      properties:
+        accessToken: {type: string}
+        refreshToken: {type: string}
+        expiresIn: {type: integer, example: 900}
+
+    Utilisateur:
+      type: object
+      required: [id, telephone, statut, creeLe]
+      properties:
+        id: {type: string, format: uuid}
+        telephone:
+          type: string
+          description: Format international. Masqué dans les réponses non privilégiées.
+          example: "+243812345678"
+        nom:
+          type: [string, 'null']
+        statut: {type: string, enum: [ACTIF, SUSPENDU]}
+        creeLe: {type: string, format: date-time}
+
+    UtilisateurAdmin:
+      allOf:
+        - $ref: '#/components/schemas/Utilisateur'
+        - type: object
+          properties:
+            appareils: {type: integer}
+            telechargements: {type: integer}
+            dernierAcces:
+              type: [string, 'null']
+              format: date-time
+
+    Profil:
+      type: object
+      properties:
+        secteurId:
+          type: [string, 'null']
+          format: uuid
+        profession:
+          type: [string, 'null']
+          maxLength: 80
+        centresInteret:
+          type: array
+          maxItems: 8
+          items: {type: string, maxLength: 40}
+        jeux:
+          type: [boolean, 'null']
+        misAJourLe:
+          type: string
+          format: date-time
+          readOnly: true
+
+    Preferences:
+      type: object
+      properties:
+        notifications:
+          type: object
+          properties:
+            nouveautes: {type: boolean, default: true}
+            misesAJour: {type: boolean, default: true}
+            signalements: {type: boolean, default: true}
+        wifiSeulementAuDela:
+          type: integer
+          default: 20
+          description: Mégaoctets.
+        personnalisation: {type: boolean, default: true}
+
+    Secteur:
+      type: object
+      required: [id, libelle]
+      properties:
+        id: {type: string, format: uuid}
+        libelle: {type: string, example: "Commerce et distribution"}
+
+    Categorie:
+      type: object
+      required: [id, libelle, rubrique]
+      properties:
+        id: {type: string, format: uuid}
+        libelle: {type: string}
+        rubrique: {type: string, enum: [APPLICATION, JEU]}
+        parentId:
+          type: [string, 'null']
+          format: uuid
+        nombreApplications: {type: integer}
+
+    EditeurResume:
+      type: object
+      required: [id, nomPublic, verifie]
+      properties:
+        id: {type: string, format: uuid}
+        nomPublic: {type: string, example: "Motema Labs"}
+        verifie: {type: boolean}
+
+    EditeurPublic:
+      allOf:
+        - $ref: '#/components/schemas/EditeurResume'
+        - type: object
+          properties:
+            description:
+              type: [string, 'null']
+            siteInternet:
+              type: [string, 'null']
+              format: uri
+            logoUrl:
+              type: [string, 'null']
+              format: uri
+            applications:
+              type: array
+              items: {$ref: '#/components/schemas/ApplicationResume'}
+
+    ApplicationResume:
+      type: object
+      required: [id, nom, slug, packageName, editeur, tailleOctets, versionNom]
+      properties:
+        id: {type: string, format: uuid}
+        nom: {type: string, example: Lipa}
+        slug: {type: string, example: lipa}
+        packageName: {type: string, example: cd.motema.lipa}
+        rubrique: {type: string, enum: [APPLICATION, JEU]}
+        categorie: {$ref: '#/components/schemas/Categorie'}
+        editeur: {$ref: '#/components/schemas/EditeurResume'}
+        resume: {type: string, maxLength: 160}
+        iconeUrl: {type: string, format: uri}
+        versionNom: {type: string, example: "2.5.0"}
+        tailleOctets: {type: integer, example: 18874368}
+        misAJourLe: {type: string, format: date-time}
+
+    ApplicationDetail:
+      allOf:
+        - $ref: '#/components/schemas/ApplicationResume'
+        - type: object
+          properties:
+            descriptionLongue: {type: string}
+            captures:
+              type: array
+              maxItems: 8
+              items: {type: string, format: uri}
+            videoUrl:
+              type: [string, 'null']
+              format: uri
+            hashtags:
+              type: array
+              items: {type: string}
+            secteurs:
+              type: array
+              items: {$ref: '#/components/schemas/Secteur'}
+            publicCible:
+              type: [string, 'null']
+            versionMinAndroid: {type: string, example: "8.0"}
+            abis:
+              type: array
+              items: {type: string}
+            langues:
+              type: array
+              items: {type: string}
+            permissions:
+              type: array
+              items:
+                type: object
+                properties:
+                  nom: {type: string, example: "android.permission.CAMERA"}
+                  libelle: {type: string, example: "Appareil photo"}
+                  usage: {type: string, example: "numériser un reçu"}
+            politiqueConfidentialite: {type: string, format: uri}
+            installations: {type: integer}
+            note:
+              type: [number, 'null']
+              description: Hors version 1 ; toujours null.
+            statut: {type: string, enum: [PUBLIEE, SUSPENDUE]}
+
+    ListeApplications:
+      type: object
+      required: [data, page]
+      properties:
+        data:
+          type: array
+          items: {$ref: '#/components/schemas/ApplicationResume'}
+        page: {$ref: '#/components/schemas/Page'}
+
+    VersionResume:
+      type: object
+      required: [id, versionNom, versionCode]
+      properties:
+        id: {type: string, format: uuid}
+        versionNom: {type: string, example: "2.5.0"}
+        versionCode: {type: integer, example: 205}
+        minSdk: {type: integer, example: 26}
+        tailleOctets: {type: integer}
+        publieeLe:
+          type: [string, 'null']
+          format: date-time
+        notes:
+          type: [string, 'null']
+        statut: {type: string, enum: [BROUILLON, EN_VALIDATION, PUBLIEE, RETIREE]}
+
+    Artefact:
+      type: object
+      required: [id, type, sha256, tailleOctets]
+      properties:
+        id: {type: string, format: uuid}
+        type: {type: string, enum: [APK, AAB, OBB]}
+        sha256:
+          type: string
+          pattern: '^[a-f0-9]{64}$'
+        tailleOctets: {type: integer}
+        url:
+          type: string
+          format: uri
+          description: URL signée, valable quinze minutes.
+
+    BilletTelechargement:
+      type: object
+      required: [versionId, empreinteCertificat, paquets]
+      properties:
+        versionId: {type: string, format: uuid}
+        empreinteCertificat: {type: string}
+        empreinteSha256: {type: string}
+        paquets:
+          type: array
+          minItems: 1
+          description: |
+            Un seul élément pour un APK ; plusieurs splits pour un AAB. Ils
+            s'installent ensemble, dans une seule session (RM-07).
+          items:
+            type: object
+            required: [nom, url, tailleOctets, sha256]
+            properties:
+              nom: {type: string, example: "base.apk"}
+              url: {type: string, format: uri}
+              tailleOctets: {type: integer}
+              sha256: {type: string}
+        expireLe: {type: string, format: date-time}
+
+    MiseAJour:
+      type: object
+      required: [applicationId, versionInstallee, versionDisponible]
+      properties:
+        applicationId: {type: string, format: uuid}
+        versionInstallee: {type: integer, example: 204}
+        versionDisponible: {type: integer, example: 205}
+        tailleOctets: {type: integer}
+        obligatoire: {type: boolean, default: false}
+
+    Telechargement:
+      type: object
+      properties:
+        id: {type: string, format: uuid}
+        application: {$ref: '#/components/schemas/ApplicationResume'}
+        versionId: {type: string, format: uuid}
+        horodatage: {type: string, format: date-time}
+        octets: {type: integer}
+
+    Notification:
+      type: object
+      required: [id, type, titre, creeLe, lu]
+      properties:
+        id: {type: string, format: uuid}
+        type: {type: string, enum: [NOUVEAUTE, MISE_A_JOUR, SIGNALEMENT, SYSTEME]}
+        titre: {type: string}
+        corps: {type: string}
+        applicationId:
+          type: [string, 'null']
+          format: uuid
+        creeLe: {type: string, format: date-time}
+        lu: {type: boolean}
+
+    Accueil:
+      type: object
+      required: [sections]
+      properties:
+        sections:
+          type: array
+          items:
+            type: object
+            required: [titre, type, elements]
+            properties:
+              titre: {type: string, example: "Pour votre secteur"}
+              type: {type: string, enum: [RECOMMANDE, POPULAIRE, NOUVEAU, SELECTION, CATEGORIE]}
+              explication:
+                type: [string, 'null']
+                example: "Selon votre secteur — Commerce"
+              elements:
+                type: array
+                items: {$ref: '#/components/schemas/ApplicationResume'}
+
+    Signalement:
+      type: object
+      required: [id, statut, motif, creeLe]
+      properties:
+        id: {type: string, format: uuid}
+        statut: {type: string, enum: [OUVERT, EN_EXAMEN, TRAITE, REJETE]}
+        motif: {type: string, enum: [CONTENU, SECURITE, USURPATION, DYSFONCTIONNEMENT, AUTRE]}
+        applicationId: {type: string, format: uuid}
+        message:
+          type: [string, 'null']
+        creeLe: {type: string, format: date-time}
+        traiteLe:
+          type: [string, 'null']
+          format: date-time
+
+    SignalementAdmin:
+      allOf:
+        - $ref: '#/components/schemas/Signalement'
+        - type: object
+          properties:
+            applicationNom: {type: string}
+            groupe:
+              type: integer
+              description: Nombre de signalements regroupés.
+            gravite: {type: string, enum: [BASSE, MOYENNE, HAUTE]}
+
+    CompteEditeurCreation:
+      type: object
+      required: [type, nom, nomPublic, pays, ville, telephone, email]
+      properties:
+        type: {type: string, enum: [INDIVIDUEL, ENTREPRISE]}
+        nom: {type: string, maxLength: 120}
+        nomPublic: {type: string, maxLength: 80}
+        pays: {type: string, example: "CD"}
+        ville: {type: string, example: "Kinshasa"}
+        adresse: {type: string, maxLength: 200}
+        telephone:
+          type: string
+          pattern: '^\+[1-9][0-9]{7,14}$'
+        email: {type: string, format: email}
+        description: {type: string, maxLength: 600}
+        siteInternet: {type: string, format: uri}
+        logoUrl: {type: string, format: uri}
+
+    CompteEditeur:
+      type: object
+      required: [id, nomPublic, type, statutVerification]
+      properties:
+        id: {type: string, format: uuid}
+        nomPublic: {type: string}
+        type: {type: string, enum: [INDIVIDUEL, ENTREPRISE]}
+        statutVerification:
+          type: string
+          enum: [NON_VERIFIE, EN_ATTENTE, VERIFIE, REFUSE, SUSPENDU]
+        pieces:
+          type: array
+          items:
+            type: object
+            properties:
+              type: {type: string, enum: [IDENTITE, RCCM, AUTRE]}
+              deposeeLe: {type: string, format: date-time}
+              etat: {type: string, enum: [DEPOSEE, VALIDEE, REFUSEE]}
+        motifRefus:
+          type: [string, 'null']
+
+    ApplicationEditeur:
+      allOf:
+        - $ref: '#/components/schemas/ApplicationResume'
+        - type: object
+          properties:
+            statut: {type: string, enum: [BROUILLON, PUBLIEE, SUSPENDUE]}
+            derniereSoumission:
+              oneOf:
+                - $ref: '#/components/schemas/Soumission'
+                - type: 'null'
+            installations30j: {type: integer}
+
+    StatutSoumission:
+      type: string
+      enum:
+        - BROUILLON
+        - SOUMISE
+        - VERIFICATION
+        - EN_ATTENTE
+        - EN_TEST
+        - CORRECTION
+        - APPROUVEE
+        - PUBLIEE
+        - SUSPENDUE
+        - REJETEE
+        - ARCHIVEE
+
+    Soumission:
+      type: object
+      required: [id, reference, statut, soumiseLe]
+      properties:
+        id: {type: string, format: uuid}
+        reference: {type: string, example: "SUB-2026-0117"}
+        statut: {$ref: '#/components/schemas/StatutSoumission'}
+        applicationId: {type: string, format: uuid}
+        versionId: {type: string, format: uuid}
+        soumiseLe: {type: string, format: date-time}
+        decideeLe:
+          type: [string, 'null']
+          format: date-time
+
+    Controle:
+      type: object
+      required: [id, type, verdict, executeLe]
+      properties:
+        id: {type: string, format: uuid}
+        type: {type: string, enum: [AUTO, SECURITE, TEST_ISOLE, FONCTIONNEL]}
+        verdict: {type: string, enum: [CONFORME, ANOMALIE, ECHEC]}
+        details:
+          type: object
+          additionalProperties: true
+        rapportUrl:
+          type: [string, 'null']
+          format: uri
+        executeLe: {type: string, format: date-time}
+        dureeMs: {type: integer}
+
+    Decision:
+      type: object
+      required: [id, resultat, motifCode, commentaire, decideeLe]
+      properties:
+        id: {type: string, format: uuid}
+        resultat: {type: string, enum: [APPROUVER, CORRECTION, REJETER]}
+        motifCode: {type: string}
+        commentaire: {type: string}
+        decideurId: {type: string, format: uuid}
+        decideeLe: {type: string, format: date-time}
+        publicationPlanifiee:
+          type: [string, 'null']
+          format: date-time
+
+    Message:
+      type: object
+      required: [id, auteur, corps, creeLe]
+      properties:
+        id: {type: string, format: uuid}
+        auteur: {type: string, enum: [EDITEUR, VALIDATEUR, SYSTEME]}
+        corps: {type: string}
+        creeLe: {type: string, format: date-time}
+
+    SoumissionDetail:
+      allOf:
+        - $ref: '#/components/schemas/Soumission'
+        - type: object
+          properties:
+            controles:
+              type: array
+              items: {$ref: '#/components/schemas/Controle'}
+            decision:
+              oneOf:
+                - $ref: '#/components/schemas/Decision'
+                - type: 'null'
+            messages:
+              type: array
+              items: {$ref: '#/components/schemas/Message'}
+            pointsDeTest:
+              type: array
+              items: {type: string}
+
+    SoumissionAdmin:
+      allOf:
+        - $ref: '#/components/schemas/Soumission'
+        - type: object
+          properties:
+            applicationNom: {type: string}
+            editeurNom: {type: string}
+            affecteA:
+              oneOf:
+                - type: object
+                  properties:
+                    id: {type: string, format: uuid}
+                    nom: {type: string}
+                - type: 'null'
+            ageHeures: {type: integer}
+
+    DossierEditeur:
+      type: object
+      properties:
+        id: {type: string, format: uuid}
+        nomPublic: {type: string}
+        type: {type: string, enum: [INDIVIDUEL, ENTREPRISE]}
+        statut: {type: string, enum: [EN_ATTENTE, VERIFIE, REFUSE, SUSPENDU]}
+        pieces:
+          type: array
+          items:
+            type: object
+            properties:
+              type: {type: string}
+              url: {type: string, format: uri}
+        telephoneVerifie: {type: boolean}
+        emailVerifie: {type: boolean}
+
+    NoeudCatalogue:
+      type: object
+      required: [id, type, libelle]
+      properties:
+        id: {type: string, format: uuid}
+        type: {type: string, enum: [CATEGORIE, SECTEUR, SELECTION]}
+        libelle: {type: string}
+        parentId:
+          type: [string, 'null']
+          format: uuid
+        rubrique:
+          type: [string, 'null']
+          enum: [APPLICATION, JEU]
+        ordre: {type: integer}
+        nombreApplications: {type: integer}
+
+    Statistiques:
+      type: object
+      required: [periode]
+      properties:
+        periode: {type: string}
+        utilisateurs: {type: integer}
+        editeurs: {type: integer}
+        applicationsPubliees: {type: integer}
+        jeuxPublies: {type: integer}
+        telechargements: {type: integer}
+        soumissionsEnAttente: {type: integer}
+        delaiMedianHeures: {type: number}
+        topTelechargements:
+          type: array
+          items:
+            type: object
+            properties:
+              applicationId: {type: string, format: uuid}
+              nom: {type: string}
+              telechargements: {type: integer}
+
+    EntreeAudit:
+      type: object
+      required: [id, acteur, action, cible, horodatage]
+      properties:
+        id: {type: integer}
+        acteur:
+          type: object
+          properties:
+            id: {type: string, format: uuid}
+            nom: {type: string}
+            type: {type: string, enum: [CONSOLE, SYSTEME]}
+        action: {type: string, example: "decision.correction"}
+        cible: {type: string, example: "SUB-2026-0110"}
+        avant:
+          type: [object, 'null']
+          additionalProperties: true
+        apres:
+          type: [object, 'null']
+          additionalProperties: true
+        horodatage: {type: string, format: date-time}

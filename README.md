@@ -69,6 +69,11 @@ recette/      plan de recette et 106 cas
 
 Le client garde en cache l’accueil, les fiches déjà ouvertes et l’historique des téléchargements. Sans réseau, les applications installées restent accessibles (ouvrir/désinstaller), les actions serveur sont désactivées et un bandeau « Mode hors ligne » propose de réessayer. Sur le web, le mode hors ligne nécessite HTTPS et le service worker ; en HTTP simple, un rechargement sans réseau ne peut pas être servi.
 
+## API
+
+- Swagger UI : `/v1/docs/` (servi par l’API, spécification OpenAPI 3.1 locale).
+- Contrat source : `api/openapi.yaml`.
+
 ## Dépôt
 
 `git@github.com:Motema-Store/store.git`

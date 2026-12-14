@@ -505,3 +505,12 @@ textarea { resize: vertical; line-height: 1.55; min-height: 96px; }
   }
   .voile.visible { opacity: 1; pointer-events: auto; }
 }
+
+.param-actions { display: inline-flex; gap: 6px; }
+.icon-btn { width: 32px; height: 32px; border-radius: 8px; border: 1px solid var(--line2); background: var(--paper); color: var(--ink); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+.icon-btn svg { width: 15px; height: 15px; }
+.icon-btn.danger { color: var(--bad); }
+.icon-btn:hover { background: var(--tint); }
+.param-actions + .erreur, .param-actions + .sub { white-space: nowrap; }
+td input, td select { min-height: 36px; padding: 6px 8px; font-size: 12px; }
+td input.ordre { width: 76px; }

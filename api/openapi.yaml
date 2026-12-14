@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Motema Store — API
-  version: 1.1.0
+  version: 1.2.0
   summary: Catalogue, distribution, publication et validation des applications Android.
   description: |
     Contrat d'interface entre l'application Android, les deux consoles web et le
@@ -1841,6 +1841,374 @@ paths:
                 cibleId: {type: string, format: uuid}
       responses:
         '202': {description: Reconstruction planifiée.}
+        '401': {$ref: '#/components/responses/NonAuthentifie'}
+
+
+  /apps/{appId}/avis:
+    get:
+      tags: [Catalogue]
+      operationId: listAppReviews
+      summary: Avis et réponses d'une application
+      description: Public. Les avis racines portent une note de 1 à 5 cœurs ; les réponses sont imbriquées.
+      parameters:
+        - {name: appId, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Note moyenne, nombre d'avis racines et fils de discussion.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  note: {type: number, example: 4.7}
+                  nombre: {type: integer, example: 4}
+                  avis:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: {type: string, format: uuid}
+                        parentId: {type: [string, 'null'], format: uuid}
+                        utilisateurId: {type: string, format: uuid}
+                        auteur: {type: string}
+                        note: {type: [integer, 'null'], minimum: 1, maximum: 5}
+                        texte: {type: [string, 'null']}
+                        creeLe: {type: string, format: date-time}
+                        reponses: {type: array, items: {type: object, additionalProperties: true}}
+        '404': {$ref: '#/components/responses/Introuvable'}
+    post:
+      tags: [Avis]
+      operationId: createAppReview
+      summary: Déposer un avis ou répondre
+      security:
+        - utilisateur: []
+      parameters:
+        - {name: appId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                note: {type: integer, minimum: 1, maximum: 5}
+                texte: {type: string, maxLength: 2000}
+                parentId: {type: string, format: uuid}
+              description: La note est obligatoire pour un avis racine ; parentId transforme l'envoi en réponse.
+      responses:
+        '201': {description: Avis créé.}
+        '401': {$ref: '#/components/responses/NonAuthentifie'}
+        '409': {description: Un avis racine existe déjà pour ce compte (DEJA_NOTE).}
+        '422': {$ref: '#/components/responses/Validation'}
+
+  /apps/{appId}/avis/{avisId}:
+    patch:
+      tags: [Avis]
+      operationId: updateAppReview
+      summary: Modifier son avis
+      security:
+        - utilisateur: []
+      parameters:
+        - {name: appId, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: avisId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                note: {type: integer, minimum: 1, maximum: 5}
+                texte: {type: string, maxLength: 2000}
+      responses:
+        '200': {description: Avis modifié.}
+        '403': {description: Avis d'un autre utilisateur.}
+        '404': {$ref: '#/components/responses/Introuvable'}
+    delete:
+      tags: [Avis]
+      operationId: deleteAppReview
+      summary: Supprimer son avis
+      security:
+        - utilisateur: []
+      parameters:
+        - {name: appId, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: avisId, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '204': {description: 'Avis supprimé, réponses comprises.'}
+        '403': {description: Avis d'un autre utilisateur.}
+        '404': {$ref: '#/components/responses/Introuvable'}
+
+  /dev/assets:
+    post:
+      tags: [Console éditeur]
+      operationId: uploadDeveloperAsset
+      summary: Téléverser un logo ou une capture
+      security:
+        - console: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [type, data]
+              properties:
+                type: {type: string, enum: [image/png, image/jpeg, image/webp]}
+                data: {type: string, description: 'Contenu base64, 5 Mo maximum décodé'}
+                nom: {type: string, maxLength: 120}
+      responses:
+        '201': {description: 'Visuel stocké, URL publique renvoyée.'}
+        '413': {description: Visuel trop lourd.}
+        '422': {$ref: '#/components/responses/Validation'}
+
+  /dev/videos:
+    post:
+      tags: [Console éditeur]
+      operationId: uploadDeveloperVideo
+      summary: Téléverser une vidéo de présentation
+      security:
+        - console: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [type, data]
+              properties:
+                type: {type: string, enum: [video/mp4, video/webm, video/quicktime]}
+                data: {type: string, description: 'Contenu base64, 20 Mo maximum décodé'}
+                nom: {type: string, maxLength: 160}
+      responses:
+        '201': {description: 'Vidéo stockée, URL publique renvoyée.'}
+        '413': {description: Vidéo trop lourde.}
+        '422': {$ref: '#/components/responses/Validation'}
+
+  /admin/promotions:
+    get:
+      tags: [Administration]
+      operationId: listPromotions
+      summary: Applications publiées et leur mise en avant
+      security:
+        - console: []
+      responses:
+        '200':
+          description: Jusqu'à dix rangs de promotion.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: {type: string, format: uuid}
+                        nom: {type: string}
+                        slug: {type: string}
+                        rang: {type: [integer, 'null']}
+                        jusqua: {type: [string, 'null'], format: date-time}
+                        avis: {type: integer}
+        '401': {$ref: '#/components/responses/NonAuthentifie'}
+
+  /admin/apps/{appId}/promotion:
+    put:
+      tags: [Administration]
+      operationId: setPromotion
+      summary: Définir ou retirer une mise en avant
+      security:
+        - console: []
+      parameters:
+        - {name: appId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [rang, jusqua]
+              properties:
+                rang: {type: [integer, 'null'], minimum: 1, maximum: 10}
+                jusqua: {type: [string, 'null'], format: date-time}
+      responses:
+        '200': {description: Promotion enregistrée.}
+        '401': {$ref: '#/components/responses/NonAuthentifie'}
+        '422': {$ref: '#/components/responses/Validation'}
+
+  /admin/parametres:
+    get:
+      tags: [Administration]
+      operationId: getSettings
+      summary: Catégories, secteurs, sélections et réglages
+      security:
+        - console: []
+      responses:
+        '200':
+          description: Paramètres de la plateforme.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  categories: {type: array, items: {type: object, additionalProperties: true}}
+                  secteurs: {type: array, items: {type: object, additionalProperties: true}}
+                  selections: {type: array, items: {type: object, additionalProperties: true}}
+                  systeme: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/NonAuthentifie'}
+
+  /admin/categories:
+    post:
+      tags: [Administration]
+      operationId: createCategory
+      summary: Créer une catégorie
+      security:
+        - console: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [libelle, rubrique]
+              properties:
+                libelle: {type: string, minLength: 2, maxLength: 60}
+                rubrique: {type: string, enum: [APPLICATION, JEU]}
+                parentId: {type: [string, 'null'], format: uuid}
+      responses:
+        '201': {description: Catégorie créée.}
+        '401': {$ref: '#/components/responses/NonAuthentifie'}
+        '422': {$ref: '#/components/responses/Validation'}
+
+  /admin/sectors:
+    post:
+      tags: [Administration]
+      operationId: createSector
+      summary: Créer un secteur d'activité
+      security:
+        - console: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [libelle]
+              properties:
+                libelle: {type: string, minLength: 2, maxLength: 60}
+      responses:
+        '201': {description: Secteur créé.}
+        '401': {$ref: '#/components/responses/NonAuthentifie'}
+        '409': {description: Libellé déjà présent.}
+        '422': {$ref: '#/components/responses/Validation'}
+
+
+  /admin/avis:
+    get:
+      tags: [Administration]
+      operationId: listReviewsForModeration
+      summary: Derniers avis à modérer
+      security:
+        - console: []
+      responses:
+        '200':
+          description: Avis récents, y compris masqués.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: {type: array, items: {type: object, additionalProperties: true}}
+        '401': {$ref: '#/components/responses/NonAuthentifie'}
+
+  /admin/avis/{avisId}/masquer:
+    post:
+      tags: [Administration]
+      operationId: hideReview
+      summary: Masquer ou rétablir un avis
+      security:
+        - console: []
+      parameters:
+        - {name: avisId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [masque]
+              properties:
+                masque: {type: boolean}
+      responses:
+        '200': {description: État de l'avis mis à jour.}
+        '401': {$ref: '#/components/responses/NonAuthentifie'}
+
+  /admin/categories/{id}:
+    patch:
+      tags: [Administration]
+      operationId: updateCategory
+      summary: Modifier une catégorie
+      security:
+        - console: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                libelle: {type: string, minLength: 2, maxLength: 60}
+                rubrique: {type: string, enum: [APPLICATION, JEU]}
+                ordre: {type: integer, minimum: 0}
+      responses:
+        '200': {description: Catégorie modifiée.}
+        '401': {$ref: '#/components/responses/NonAuthentifie'}
+    delete:
+      tags: [Administration]
+      operationId: deleteCategory
+      summary: Supprimer une catégorie vide
+      security:
+        - console: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '204': {description: Catégorie supprimée.}
+        '409': {description: Catégorie encore utilisée.}
+        '401': {$ref: '#/components/responses/NonAuthentifie'}
+
+  /admin/sectors/{id}:
+    patch:
+      tags: [Administration]
+      operationId: updateSector
+      summary: Modifier un secteur
+      security:
+        - console: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                libelle: {type: string, minLength: 2, maxLength: 60}
+                actif: {type: boolean}
+                ordre: {type: integer, minimum: 0}
+      responses:
+        '200': {description: Secteur modifié.}
+        '401': {$ref: '#/components/responses/NonAuthentifie'}
+    delete:
+      tags: [Administration]
+      operationId: deleteSector
+      summary: Supprimer un secteur inutilisé
+      security:
+        - console: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '204': {description: Secteur supprimé.}
+        '409': {description: Secteur encore utilisé.}
         '401': {$ref: '#/components/responses/NonAuthentifie'}
 
 components:

@@ -243,6 +243,15 @@ export class AdminService {
     );
     const a = await one(`select id, nom from application where id = $1 and statut = 'PUBLIEE'`, [id]);
     if (!a) throw introuvable('Cette application');
+    if (d.rang !== null) {
+      const pris = await one(
+        `select nom from application where promotion_rang = $1 and id <> $2
+           and (promotion_jusqu is null or promotion_jusqu > now()) limit 1`,
+        [d.rang, id],
+      );
+      if (pris) throw new ApiError(409, 'RANG_PRIS', 'Rang déjà occupé',
+        `Le rang ${d.rang} est déjà attribué à ${pris.nom}.`);
+    }
     await query(
       `update application set promotion_rang = $2, promotion_jusqu = $3, maj_le = now() where id = $1`,
       [id, d.rang, d.jusqua],
@@ -252,6 +261,31 @@ export class AdminService {
     return { id, nom: a.nom, rang: d.rang, jusqua: d.jusqua };
   }
 
+
+
+  async avis() {
+    const rows = await query(
+      `select av.id, av.note, av.texte, av.cree_le, av.masque, av.parent_id,
+              coalesce(nullif(u.nom, ''), 'Utilisateur Motema') as auteur,
+              a.nom as application, a.slug
+       from avis av join utilisateur u on u.id = av.utilisateur_id
+       join application a on a.id = av.application_id
+       order by av.cree_le desc limit 200`,
+    );
+    return { data: rows.map((r: any) => ({
+      id: r.id, note: r.note === null ? null : Number(r.note), texte: r.texte,
+      creeLe: r.cree_le, masque: r.masque, parentId: r.parent_id,
+      auteur: r.auteur, application: r.application, slug: r.slug,
+    })) };
+  }
+
+  async masquerAvis(id: string, brut: unknown, compte: any) {
+    const d = parse(z.object({ masque: z.boolean() }), brut);
+    const r = await one(`update avis set masque = $2 where id = $1 returning id`, [id, d.masque]);
+    if (!r) throw introuvable('Cet avis');
+    await journaliser(this.acteur(compte), d.masque ? 'avis.masquer' : 'avis.retablir', 'avis', id, {});
+    return { id, masque: d.masque };
+  }
 
   async parametres() {
     const [cats, secteurs, selections] = await Promise.all([
@@ -317,6 +351,66 @@ export class AdminService {
       if (e?.code === '23505') throw new ApiError(409, 'SECTEUR_EXISTE', 'Secteur déjà présent', 'Ce libellé existe déjà.');
       throw e;
     }
+  }
+
+
+  async modifierCategorie(id: string, brut: unknown, compte: any) {
+    const d = parse(z.object({
+      libelle: z.string().trim().min(2).max(60).optional(),
+      rubrique: z.enum(['APPLICATION', 'JEU']).optional(),
+      ordre: z.number().int().min(0).max(9999).optional(),
+    }), brut);
+    const r = await one(
+      `update categorie set libelle = coalesce($2, libelle), rubrique = coalesce($3, rubrique),
+         ordre = coalesce($4, ordre) where id = $1 returning id`,
+      [id, d.libelle ?? null, d.rubrique ?? null, d.ordre ?? null],
+    );
+    if (!r) throw introuvable('Cette catégorie');
+    await journaliser(this.acteur(compte), 'categorie.modifier', 'categorie', id, d);
+    return { id };
+  }
+
+  async supprimerCategorie(id: string, compte: any) {
+    const n = await one<{ n: string }>(`select count(*)::text as n from application where categorie_id = $1`, [id]);
+    if (Number(n?.n ?? 0) > 0) {
+      throw new ApiError(409, 'CATEGORIE_UTILISEE', 'Catégorie utilisée',
+        'Déplacez les applications de cette catégorie avant de la supprimer.');
+    }
+    try {
+      await query(`delete from categorie where id = $1`, [id]);
+    } catch (e: any) {
+      if (e?.code === '23503') throw new ApiError(409, 'CATEGORIE_UTILISEE', 'Catégorie utilisée', 'Une sous-catégorie ou une application la référence.');
+      throw e;
+    }
+    await journaliser(this.acteur(compte), 'categorie.supprimer', 'categorie', id, {});
+    return { supprime: true };
+  }
+
+  async modifierSecteur(id: string, brut: unknown, compte: any) {
+    const d = parse(z.object({
+      libelle: z.string().trim().min(2).max(60).optional(),
+      actif: z.boolean().optional(),
+      ordre: z.number().int().min(0).max(9999).optional(),
+    }), brut);
+    const r = await one(
+      `update secteur set libelle = coalesce($2, libelle), actif = coalesce($3, actif),
+         ordre = coalesce($4, ordre) where id = $1 returning id`,
+      [id, d.libelle ?? null, d.actif ?? null, d.ordre ?? null],
+    );
+    if (!r) throw introuvable('Ce secteur');
+    await journaliser(this.acteur(compte), 'secteur.modifier', 'secteur', id, d);
+    return { id };
+  }
+
+  async supprimerSecteur(id: string, compte: any) {
+    const n = await one<{ n: string }>(`select count(*)::text as n from application_secteur where secteur_id = $1`, [id]);
+    if (Number(n?.n ?? 0) > 0) {
+      throw new ApiError(409, 'SECTEUR_UTILISE', 'Secteur utilisé',
+        'Retirez ce secteur des applications avant de le supprimer.');
+    }
+    await query(`delete from secteur where id = $1`, [id]);
+    await journaliser(this.acteur(compte), 'secteur.supprimer', 'secteur', id, {});
+    return { supprime: true };
   }
 
   async catalogue(type?: string) {
