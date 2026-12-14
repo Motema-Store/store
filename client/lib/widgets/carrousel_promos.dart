@@ -6,6 +6,7 @@ import '../api.dart';
 import '../screens/fiche.dart';
 import '../theme.dart';
 import 'image_api.dart';
+import 'icone_ecran.dart';
 
 /// Bandeau « À la une » : bannière large sur ordinateur, carte compacte sur téléphone.
 class CarrouselPromos extends StatefulWidget {
@@ -136,6 +137,11 @@ class _Banniere extends StatelessWidget {
           fit: BoxFit.cover,
           repli: const ColoredBox(color: Encre.nuit),
         ),
+        Positioned(
+          right: 12,
+          bottom: 12,
+          child: IconeEcran(type: p['typeEcran'] as String?, compact: false),
+        ),
       ]),
     );
   }
@@ -181,8 +187,12 @@ class _CarteCompacte extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Text('SPONSORISÉ',
-                    style: etichete.copyWith(fontSize: 9, color: Encre.gris)),
+                Row(children: [
+                  Text('SPONSORISÉ',
+                      style: etichete.copyWith(fontSize: 9, color: Encre.gris)),
+                  const Spacer(),
+                  IconeEcran(type: p['typeEcran'] as String?, compact: true, sombre: sombre),
+                ]),
                 const SizedBox(height: 6),
                 Text(p['nom'] as String? ?? '',
                     maxLines: 1, overflow: TextOverflow.ellipsis,

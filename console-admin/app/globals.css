@@ -516,3 +516,7 @@ td input, td select { min-height: 36px; padding: 6px 8px; font-size: 12px; }
 td input.ordre { width: 76px; }
 
 .fermer-menu { display: none; position: absolute; top: 14px; right: 12px; width: 32px; height: 32px; align-items: center; justify-content: center; border: 1px solid var(--line2); border-radius: 8px; background: var(--paper); color: var(--ink); cursor: pointer; }
+
+.panel-head b { display: inline-flex; align-items: center; gap: 8px; }
+.panel-head b svg { width: 15px; height: 15px; color: var(--muted); }
+.foot-actions button { display: inline-flex; align-items: center; gap: 5px; }

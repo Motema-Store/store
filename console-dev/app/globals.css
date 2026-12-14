@@ -466,3 +466,7 @@ textarea { resize: vertical; line-height: 1.55; min-height: 96px; }
 .presentation-actions { display: flex; gap: 12px; align-items: center; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
 @media (max-width: 800px) { .presentation-grid { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 600px) { .presentation-grid { grid-template-columns: 1fr; } }
+
+.panel-head b { display: inline-flex; align-items: center; gap: 8px; }
+.panel-head b svg { width: 15px; height: 15px; color: var(--muted); }
+.foot-actions button { display: inline-flex; align-items: center; gap: 5px; }

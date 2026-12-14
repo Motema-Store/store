@@ -75,50 +75,71 @@ class _ProfilState extends State<Profil> {
             ]),
           ]),
           const SizedBox(height: 24),
-          _reglage(context, 'Favoris',
+          _reglage(context, 'Favoris', 'Vos applications gardées',
+              Icons.favorite_rounded, const Color(0xFFB83A3A),
               () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const Favoris()))),
-          _reglage(context, 'Notifications',
+          _reglage(context, 'Notifications', 'Mises à jour et signalements',
+              Icons.notifications_rounded, const Color(0xFFD08A2E),
               () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const Notifications()))),
-          _reglage(context, 'Mes téléchargements',
+          _reglage(context, 'Mes applications', 'Téléchargements et mises à jour',
+              Icons.download_rounded, const Color(0xFF17368F),
               () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MesApplis()))),
-          _reglage(context, 'Secteur et préférences',
+          _reglage(context, 'Secteur et préférences', 'Personnalisation de l’accueil',
+              Icons.tune_rounded, const Color(0xFF116B52),
               () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const Secteur()))),
-          _reglage(context, 'Apparence', _apparence, valeur: _libelleMode),
+          _reglage(context, 'Apparence', 'Clair, sombre ou système',
+              Icons.dark_mode_rounded, const Color(0xFF5B4AA8),
+              _apparence, valeur: _libelleMode),
           const SizedBox(height: 16),
           Text('Version 1.0.0 · applications vérifiées avant publication.',
               style: corps(11, couleur: Encre.gris)),
           const SizedBox(height: 16),
-          TextButton(
+          TextButton.icon(
             onPressed: () => session.fermer(),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: Text('Se déconnecter',
-                  style: corps(12.5, couleur: Encre.gris)
-                      .copyWith(decoration: TextDecoration.underline)),
-            ),
+            style: TextButton.styleFrom(padding: EdgeInsets.zero),
+            icon: const Icon(Icons.logout_rounded, size: 18, color: Encre.echec),
+            label: Text('Se déconnecter',
+                style: corps(12.5, couleur: Encre.echec)),
           ),
         ],
       ),
     );
   }
 
-  Widget _reglage(BuildContext context, String titre, VoidCallback action, {String? valeur}) {
+  Widget _reglage(BuildContext context, String titre, String sous,
+      IconData icone, Color couleur, VoidCallback action, {String? valeur}) {
     final sombre = Theme.of(context).brightness == Brightness.dark;
+    final texte = sombre ? Encre.texteSombre : Encre.nuit;
     return InkWell(
       onTap: action,
+      borderRadius: BorderRadius.circular(10),
       child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 16),
+        padding: const EdgeInsets.symmetric(vertical: 12),
         decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Encre.trait))),
-        child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-          Text(titre, style: corps(13, couleur: sombre ? Encre.texteSombre : Encre.nuit)),
-          Row(children: [
-            if (valeur != null)
-              Padding(
-                padding: const EdgeInsets.only(right: 8),
-                child: Text(valeur, style: corps(11.5, couleur: Encre.gris)),
-              ),
-            Icon(Icons.chevron_right, size: 18, color: Encre.gris),
-          ]),
+        child: Row(children: [
+          Container(
+            width: 38,
+            height: 38,
+            decoration: BoxDecoration(
+              color: couleur.withValues(alpha: .12),
+              borderRadius: BorderRadius.circular(11),
+            ),
+            child: Icon(icone, size: 20, color: couleur),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(titre, style: corps(13.5, poids: FontWeight.w500, couleur: texte)),
+              const SizedBox(height: 2),
+              Text(sous, style: corps(11, couleur: Encre.gris)),
+            ]),
+          ),
+          if (valeur != null)
+            Padding(
+              padding: const EdgeInsets.only(right: 6),
+              child: Text(valeur, style: corps(11, couleur: Encre.gris)),
+            ),
+          const Icon(Icons.chevron_right_rounded, size: 20, color: Encre.gris),
         ]),
       ),
     );

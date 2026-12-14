@@ -33,7 +33,7 @@ export default async function Parametres() {
       </div>
 
       <section className="panel">
-        <div className="panel-head"><b>Catégories</b><span>{categories.length}</span></div>
+        <div className="panel-head"><b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>Catégories</b><span>{categories.length}</span></div>
         <div className="panel-body">
           <ParametreTable type="categorie" items={categories} />
           <ParametreForm type="categorie" />
@@ -41,7 +41,7 @@ export default async function Parametres() {
       </section>
 
       <section className="panel">
-        <div className="panel-head"><b>Secteurs d’activité</b><span>{secteurs.length}</span></div>
+        <div className="panel-head"><b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true"><path d="M4 21V7l8-4 8 4v14"/><path d="M9 21v-6h6v6M8 9h.01M12 9h.01M16 9h.01"/></svg>Secteurs d’activité</b><span>{secteurs.length}</span></div>
         <div className="panel-body">
           <ParametreTable type="secteur" items={secteurs} />
           <ParametreForm type="secteur" />
@@ -49,7 +49,7 @@ export default async function Parametres() {
       </section>
 
       <section className="panel">
-        <div className="panel-head"><b>Sélections éditoriales</b><span>{selections.length}</span></div>
+        <div className="panel-head"><b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-2.9-5.6 2.9 1.1-6.2L3 9.6l6.2-.9Z"/></svg>Sélections éditoriales</b><span>{selections.length}</span></div>
         <div className="panel-body">
           {selections.length === 0 ? <div className="vide">Aucune sélection.</div> : (
             <table>
@@ -66,7 +66,7 @@ export default async function Parametres() {
       </section>
 
       <section className="panel">
-        <div className="panel-head"><b>Réglages système</b><span>lecture seule</span></div>
+        <div className="panel-head"><b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.5 5.5l1.4 1.4M17.1 17.1l1.4 1.4M18.5 5.5l-1.4 1.4M6.9 17.1l-1.4 1.4"/></svg>Réglages système</b><span>lecture seule</span></div>
         <div className="panel-body">
           <table>
             <tbody>

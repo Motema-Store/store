@@ -5,6 +5,7 @@ import '../theme.dart';
 import '../widgets/coeur_chargement.dart';
 import '../widgets/image_api.dart';
 import '../widgets/avis_app.dart';
+import '../widgets/icone_ecran.dart';
 import '../widgets/video_inline.dart';
 import '../widgets/bandeau_hors_ligne.dart';
 import '../cache_local.dart';
@@ -236,7 +237,10 @@ class _FicheState extends State<Fiche> {
                     _ligne('Version', a['versionNom'] as String? ?? '—'),
                     _ligne('Android minimum', 'API ${a['versionMinAndroid'] ?? '—'}'),
                     _ligne('RAM minimale', '${a['ramMinMo'] ?? '—'} Mo'),
-                    _ligne('Type d’écran', _ecran(a['typeEcran'] as String?)),
+                    _ligneWidget(
+                      'Type d’écran',
+                      IconeEcran(type: a['typeEcran'] as String?, sombre: sombre),
+                    ),
                     _ligne('Permissions', _permissions(a)),
                     _ligne('Éditeur', (a['editeur'] as Map?)?['nomPublic'] ?? '—'),
                     _ligne('Catégorie', (a['categorie'] as Map?)?['libelle'] ?? '—'),
@@ -442,11 +446,13 @@ class _FicheState extends State<Fiche> {
     );
   }
 
-  String _ecran(String? type) => switch (type) {
-        'TELEPHONE' => 'Téléphone uniquement',
-        'TABLETTE' => 'Tablette uniquement',
-        _ => 'Téléphone et tablette',
-      };
+  Widget _ligneWidget(String libelle, Widget valeur) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          SizedBox(width: 130, child: Text(libelle, style: corps(12, couleur: Encre.gris))),
+          Expanded(child: Align(alignment: Alignment.centerRight, child: valeur)),
+        ]),
+      );
 
   String _date(String? iso) {
     final d = DateTime.tryParse(iso ?? '');

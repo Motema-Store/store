@@ -55,7 +55,7 @@ export default function Connexion() {
           </label>
           {erreur && <p className="erreur">{erreur}</p>}
           <button className="btn" type="submit" disabled={enCours}>
-            {enCours ? 'Connexion…' : 'Se connecter'}
+            {enCours ? 'Connexion…' : <><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg> Se connecter</>}
           </button>
         </form>
         <p className="pied">Compte de démonstration : dev@motema.cd · Motema#2026</p>
