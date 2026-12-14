@@ -8,6 +8,7 @@ import 'package:http/io_client.dart';
 
 import 'certificat.dart';
 import 'reseau.dart';
+import 'cache_image.dart';
 
 class ApiException implements Exception {
   ApiException(this.statut, this.message, {this.code});
@@ -41,8 +42,11 @@ class Api {
   Future<Uint8List> image(String chemin) {
     final url = assetUrl(chemin)!;
     return _images.putIfAbsent(url, () async {
+      final local = await CacheImage.lire(url);
+      if (local != null) return local;
       final r = await _client.get(Uri.parse(url));
       if (r.statusCode != 200) throw ApiException(r.statusCode, 'Image indisponible');
+      await CacheImage.sauver(url, r.bodyBytes);
       return r.bodyBytes;
     });
   }
@@ -185,8 +189,18 @@ class Api {
   Future<Map<String, dynamic>> accueil() async =>
       await get('/home') as Map<String, dynamic>;
 
+  Future<Map<String, dynamic>> rechercherPage(String q,
+          {String? rubrique, String? cursor}) async {
+    final params = [
+      'q=${Uri.encodeQueryComponent(q)}',
+      if (rubrique != null) 'rubrique=$rubrique',
+      if (cursor != null) 'cursor=${Uri.encodeQueryComponent(cursor)}',
+    ].join('&');
+    return await get('/search?$params') as Map<String, dynamic>;
+  }
+
   Future<List<Map<String, dynamic>>> rechercher(String q, {String? rubrique}) async {
-    final r = await get('/search?q=${Uri.encodeQueryComponent(q)}${rubrique != null ? '&rubrique=$rubrique' : ''}') as Map<String, dynamic>;
+    final r = await rechercherPage(q, rubrique: rubrique);
     return (r['data'] as List).cast<Map<String, dynamic>>();
   }
 

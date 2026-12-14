@@ -26,6 +26,8 @@ class _RechercheState extends State<Recherche> {
   List<String> _recentes = [];
   String? _erreur;
   bool _enCours = false;
+  bool _plus = false;
+  String? _curseur;
   String _filtre = 'TOUT';
 
   @override
@@ -86,12 +88,15 @@ class _RechercheState extends State<Recherche> {
     }
     setState(() { _enCours = true; _erreur = null; });
     try {
-      final r = await SessionScope.of(context).api.rechercher(
+      final r = await SessionScope.of(context).api.rechercherPage(
             terme,
             rubrique: _filtre == 'TOUT' ? null : _filtre,
           );
       if (!mounted) return;
-      setState(() => _resultats = r);
+      setState(() {
+        _resultats = (r['data'] as List).cast<Map<String, dynamic>>();
+        _curseur = (r['page'] as Map?)?['nextCursor'] as String?;
+      });
       _enregistrer(terme);
     } on ApiException catch (e) {
       if (mounted) setState(() => _erreur = e.message);
@@ -99,6 +104,28 @@ class _RechercheState extends State<Recherche> {
       if (mounted) setState(() => _erreur = 'Recherche indisponible.');
     } finally {
       if (mounted) setState(() => _enCours = false);
+    }
+  }
+
+  Future<void> _chargerPlus() async {
+    final curseur = _curseur;
+    final terme = _champ.text.trim();
+    if (curseur == null || terme.isEmpty || _plus) return;
+    setState(() => _plus = true);
+    try {
+      final r = await SessionScope.of(context).api.rechercherPage(
+            terme,
+            rubrique: _filtre == 'TOUT' ? null : _filtre,
+            cursor: curseur,
+          );
+      if (!mounted) return;
+      setState(() {
+        _resultats = [...?_resultats, ...(r['data'] as List).cast<Map<String, dynamic>>()];
+        _curseur = (r['page'] as Map?)?['nextCursor'] as String?;
+      });
+    } catch (_) {
+    } finally {
+      if (mounted) setState(() => _plus = false);
     }
   }
 
@@ -239,7 +266,7 @@ class _RechercheState extends State<Recherche> {
     }
     return ListView.separated(
       padding: const EdgeInsets.fromLTRB(24, 8, 24, 32),
-      itemCount: _resultats!.length + 1,
+      itemCount: _resultats!.length + 1 + (_curseur != null ? 1 : 0),
       separatorBuilder: (_, __) => const SizedBox(height: 8),
       itemBuilder: (context, i) {
         if (i == 0) {
@@ -247,6 +274,18 @@ class _RechercheState extends State<Recherche> {
             padding: const EdgeInsets.only(bottom: 6),
             child: Text('${_resultats!.length} résultat${_resultats!.length > 1 ? 's' : ''}',
                 style: corps(11, couleur: Encre.gris)),
+          );
+        }
+        if (i == _resultats!.length + 1) {
+          return Center(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              child: TextButton(
+                onPressed: _plus ? null : _chargerPlus,
+                child: Text(_plus ? 'Chargement…' : 'Charger plus',
+                    style: corps(12, poids: FontWeight.w500)),
+              ),
+            ),
           );
         }
         final a = _resultats![i - 1];

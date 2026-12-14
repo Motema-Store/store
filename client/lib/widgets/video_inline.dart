@@ -152,6 +152,23 @@ class _VideoInlineState extends State<VideoInline> {
                 ),
               ),
             Positioned(
+              right: 48,
+              top: 8,
+              child: IconButton(
+                tooltip: 'Plein écran',
+                icon: const Icon(Icons.fullscreen_rounded, color: Colors.white, size: 22),
+                onPressed: () async {
+                  final nav = Navigator.of(context);
+                  await c.pause();
+                  if (mounted) setState(() {});
+                  if (!mounted) return;
+                  await nav.push(MaterialPageRoute(
+                    builder: (_) => PleinEcranVideo(url: widget.url),
+                  ));
+                },
+              ),
+            ),
+            Positioned(
               right: 8,
               top: 8,
               child: IconButton(
@@ -176,5 +193,79 @@ class _VideoInlineState extends State<VideoInline> {
   String _duree(Duration d) {
     final s = d.inSeconds;
     return '${s ~/ 60}:${(s % 60).toString().padLeft(2, '0')}';
+  }
+}
+
+
+class PleinEcranVideo extends StatefulWidget {
+  const PleinEcranVideo({super.key, required this.url});
+  final String url;
+
+  @override
+  State<PleinEcranVideo> createState() => _PleinEcranVideoState();
+}
+
+class _PleinEcranVideoState extends State<PleinEcranVideo> {
+  VideoPlayerController? _controleur;
+  bool _pret = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final cible = Api.assetUrl(widget.url);
+    if (cible == null) return;
+    final c = VideoPlayerController.networkUrl(Uri.parse(cible),
+        videoPlayerOptions: VideoPlayerOptions(mixWithOthers: true));
+    _controleur = c;
+    c.initialize().then((_) async {
+      await c.setLooping(false);
+      await c.play();
+      if (mounted) setState(() => _pret = true);
+    }).catchError((_) {
+      if (mounted) setState(() => _pret = false);
+    });
+  }
+
+  @override
+  void dispose() {
+    _controleur?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = _controleur;
+    return Scaffold(
+      backgroundColor: Colors.black,
+      body: SafeArea(
+        child: Stack(children: [
+          Center(
+            child: _pret && c != null
+                ? AspectRatio(aspectRatio: c.value.aspectRatio,
+                    child: VideoPlayer(c))
+                : const CoeurChargement(message: 'Chargement de la vidéo…'),
+          ),
+          Positioned(
+            top: 8,
+            left: 8,
+            child: IconButton(
+              tooltip: 'Fermer',
+              icon: const Icon(Icons.close_rounded, color: Colors.white),
+              onPressed: () => Navigator.of(context).pop(),
+            ),
+          ),
+          if (_pret && c != null)
+            Positioned(
+              left: 0, right: 0, bottom: 0,
+              child: VideoProgressIndicator(c, allowScrubbing: true,
+                  colors: const VideoProgressColors(
+                    playedColor: Colors.white,
+                    bufferedColor: Colors.white38,
+                    backgroundColor: Colors.white24,
+                  )),
+            ),
+        ]),
+      ),
+    );
   }
 }
