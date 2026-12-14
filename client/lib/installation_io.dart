@@ -53,6 +53,15 @@ class Installation {
     }
   }
 
+  static Future<int> versionInstallee(String packageName) async {
+    if (!Platform.isAndroid) return 0;
+    try {
+      return (await _canal.invokeMethod<num>('versionInstallee', {'package': packageName}))?.toInt() ?? 0;
+    } catch (_) {
+      return 0;
+    }
+  }
+
   static Future<bool> peutInstaller() async {
     if (!Platform.isAndroid) return false;
     try {

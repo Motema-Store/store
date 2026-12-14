@@ -71,6 +71,10 @@ Un écran de chargement HTML (cœur Motema, nom, barre) est affiché avant le pr
 
 ## Installation Android
 
+L’installation se fait depuis la fiche : un toast confirme le démarrage, le compteur de téléchargement s’affiche à côté du bouton Installer, puis le programme d’installation Android s’ouvre. Au retour, un toast « Application installée » confirme la version détectée.
+
+
+
 Le bouton Installer ouvre la page de téléchargement : le paquet démarre automatiquement, l’empreinte SHA-256 est vérifiée, puis le programme d’installation Android est ouvert automatiquement. Si Android exige l’autorisation « installer des applications inconnues », un bouton ouvre le réglage correspondant et l’installation reprend au retour dans l’application.
 
 ## Hors connexion

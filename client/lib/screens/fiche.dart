@@ -1,4 +1,9 @@
+import 'dart:typed_data';
+
+import 'package:crypto/crypto.dart' as crypto;
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
 import '../api.dart';
 import '../main.dart';
 import '../theme.dart';
@@ -10,8 +15,8 @@ import '../widgets/video_inline.dart';
 import '../widgets/bandeau_hors_ligne.dart';
 import '../cache_local.dart';
 import '../reseau.dart';
+import '../installation.dart';
 import 'connexion.dart';
-import 'telechargements.dart';
 
 class Fiche extends StatefulWidget {
   const Fiche({super.key, required this.slug});
@@ -21,19 +26,46 @@ class Fiche extends StatefulWidget {
   State<Fiche> createState() => _FicheState();
 }
 
-class _FicheState extends State<Fiche> {
+class _FicheState extends State<Fiche> with WidgetsBindingObserver {
   Map<String, dynamic>? _app;
   List<Map<String, dynamic>> _versions = [];
   String? _erreur;
   bool _favori = false;
+  bool _telechargement = false;
+  int _recus = 0;
+  int _total = 0;
+  bool _installee = false;
+  bool _installationLancee = false;
+  bool _autorisationRequise = false;
+  String? _cheminPaquet;
+  String? _packageInstalle;
+  int _versionAttendue = 0;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     // Après la première image : dependOnInheritedWidget est interdit avant.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _charger();
     });
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState etat) {
+    if (etat != AppLifecycleState.resumed) return;
+    if (_autorisationRequise) {
+      _verifierAutorisation();
+    }
+    if (_installationLancee) {
+      _verifierInstallation();
+    }
   }
 
   Future<void> _charger() async {
@@ -52,6 +84,12 @@ class _FicheState extends State<Fiche> {
         _versions = v;
         _favori = favori;
       });
+      final pkg = a['packageName'] as String? ?? '';
+      final attendu = (v.isNotEmpty ? v.first['versionCode'] as num? : a['versionCode'] as num?)?.toInt() ?? 0;
+      final installe = await Installation.versionInstallee(pkg);
+      if (mounted && installe > 0 && attendu > 0 && installe >= attendu) {
+        setState(() => _installee = true);
+      }
     } on ApiException catch (e) {
       final cache = await CacheLocal.lireFiche(widget.slug);
       if (cache != null) {
@@ -97,6 +135,169 @@ class _FicheState extends State<Fiche> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
       }
+    }
+  }
+
+
+  int get _pourcent => _total == 0 ? 0 : (_recus * 100 ~/ _total);
+
+  Future<void> _proposerInstallation() async {
+    final session = SessionScope.of(context);
+    final a = _app;
+    if (a == null || _telechargement) return;
+    if (!session.connecte) {
+      Navigator.of(context).push(MaterialPageRoute(builder: (_) => const Connexion()));
+      return;
+    }
+    if (!Reseau.enLigne.value) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('Connexion requise pour installer.'),
+      ));
+      return;
+    }
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      duration: const Duration(seconds: 2),
+      content: Text('Installation de ${a['nom']}…'),
+    ));
+    await _telechargerEtInstaller(a);
+  }
+
+  Future<void> _telechargerEtInstaller(Map<String, dynamic> a) async {
+    final session = SessionScope.of(context);
+    final version = _versions.first;
+    final versionId = version['id'] as String;
+    setState(() {
+      _telechargement = true;
+      _recus = 0;
+      _total = (a['tailleOctets'] as num?)?.toInt() ?? 0;
+    });
+    final morceaux = <Uint8List>[];
+    var recus = 0;
+    try {
+      final billet = await session.api.billet(a['id'] as String, versionId);
+      final paquet = (billet['paquets'] as List?)?.firstOrNull as Map?;
+      if (paquet == null) throw ApiException(404, 'Aucun paquet pour cette version.');
+      _total = (paquet['tailleOctets'] as num?)?.toInt() ?? _total;
+      final reponse = await session.api.envoyer(
+        http.Request('GET', Uri.parse(paquet['url'] as String)),
+      );
+      if (reponse.statusCode != 200) {
+        throw ApiException(reponse.statusCode, 'Le paquet n’a pas pu être téléchargé.');
+      }
+      var dernier = -1;
+      await for (final morceau in reponse.stream) {
+        morceaux.add(morceau is Uint8List ? morceau : Uint8List.fromList(morceau));
+        recus += morceau.length;
+        final p = _total == 0 ? 0 : (recus * 100 ~/ _total);
+        if (p != dernier && mounted) {
+          dernier = p;
+          setState(() => _recus = recus);
+        }
+      }
+      final octets = Uint8List(recus);
+      var pos = 0;
+      for (final m in morceaux) {
+        octets.setRange(pos, pos + m.length, m);
+        pos += m.length;
+      }
+      final empreinte = crypto.sha256.convert(octets).toString();
+      if (empreinte != paquet['sha256']) {
+        throw ApiException(422, 'L’empreinte du paquet ne correspond pas.');
+      }
+      final chemin = await Installation.sauver('${a['nom']}-$versionId', octets);
+      try {
+        final appareil = await session.appareil();
+        await session.api.enregistrerTelechargement(versionId, appareil, octets.length);
+      } catch (_) {}
+      if (!mounted) return;
+      if (chemin == null) {
+        setState(() {
+          _telechargement = false;
+          _recus = octets.length;
+        });
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(kIsWeb
+              ? 'Paquet vérifié. L’installation est disponible sur Android.'
+              : 'Impossible d’enregistrer le paquet sur l’appareil.'),
+        ));
+        return;
+      }
+      _cheminPaquet = chemin;
+      _packageInstalle = a['packageName'] as String?;
+      _versionAttendue = (version['versionCode'] as num?)?.toInt() ?? 0;
+      setState(() { _telechargement = false; _recus = octets.length; });
+      await _lancerInstallateur();
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() => _telechargement = false);
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _telechargement = false);
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('Téléchargement interrompu. Réessayez.'),
+      ));
+    }
+  }
+
+  Future<void> _lancerInstallateur() async {
+    final chemin = _cheminPaquet;
+    if (chemin == null) return;
+    if (kIsWeb) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('L’installation est disponible sur Android.'),
+      ));
+      return;
+    }
+    final peut = await Installation.peutInstaller();
+    if (!mounted) return;
+    if (!peut) {
+      setState(() => _autorisationRequise = true);
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('Autorisez Motema Store à installer des applications.'),
+      ));
+      await Installation.autoriserInstallation();
+      return;
+    }
+    final ok = await Installation.install(chemin);
+    if (!mounted) return;
+    setState(() {
+      _autorisationRequise = false;
+      _installationLancee = ok;
+    });
+    if (ok) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('Ouverture du programme d’installation Android…'),
+      ));
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('L’installation n’a pas pu démarrer. Réessayez.'),
+      ));
+    }
+  }
+
+  Future<void> _verifierAutorisation() async {
+    final peut = await Installation.peutInstaller();
+    if (peut && _autorisationRequise) {
+      setState(() => _autorisationRequise = false);
+      await _lancerInstallateur();
+    }
+  }
+
+  Future<void> _verifierInstallation() async {
+    final pkg = _packageInstalle;
+    if (pkg == null || pkg.isEmpty) return;
+    await Future<void>.delayed(const Duration(milliseconds: 900));
+    final version = await Installation.versionInstallee(pkg);
+    if (!mounted) return;
+    if (version > 0 && (_versionAttendue == 0 || version >= _versionAttendue)) {
+      setState(() {
+        _installationLancee = false;
+        _installee = true;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('Application installée.'),
+      ));
     }
   }
 
@@ -196,42 +397,55 @@ class _FicheState extends State<Fiche> {
                         child: SizedBox(
                           width: double.infinity,
                           child: FilledButton.icon(
-                            onPressed: _versions.isEmpty || !Reseau.enLigne.value
+                            onPressed: _versions.isEmpty || !Reseau.enLigne.value || _telechargement || _installee
                                 ? null
-                                : () {
-                                    if (!Reseau.enLigne.value) {
-                                      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-                                        content: Text('Connexion requise pour installer.'),
-                                      ));
-                                      return;
-                                    }
-                                    if (!SessionScope.of(context).connecte) {
-                                      Navigator.of(context).push(MaterialPageRoute(
-                                          builder: (_) => const Connexion()));
-                                      return;
-                                    }
-                                    Navigator.of(context).push(MaterialPageRoute(
-                                      builder: (_) => Telechargements(
-                                        applicationId: a['id'] as String,
-                                        versionId: _versions.first['id'] as String,
-                                        nom: a['nom'] as String,
-                                      ),
-                                    ));
-                                  },
+                                : _proposerInstallation,
                             style: FilledButton.styleFrom(
                               backgroundColor: texte,
                               padding: const EdgeInsets.symmetric(vertical: 16),
                               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                             ),
-                            icon: Icon(Icons.download_rounded, size: 18,
-                                color: sombre ? Encre.nuit : Colors.white),
-                            label: Text('Installer',
-                                style: corps(13.5, poids: FontWeight.w500,
-                                    couleur: sombre ? Encre.nuit : Colors.white)),
+                            icon: Icon(
+                              _installee
+                                  ? Icons.check_circle_rounded
+                                  : _telechargement
+                                      ? Icons.hourglass_top_rounded
+                                      : Icons.download_rounded,
+                              size: 18,
+                              color: sombre ? Encre.nuit : Colors.white,
+                            ),
+                            label: Text(
+                              _installee
+                                  ? 'Installée'
+                                  : _telechargement
+                                      ? 'Téléchargement $_pourcent %'
+                                      : 'Installer',
+                              style: corps(13.5, poids: FontWeight.w500,
+                                  couleur: sombre ? Encre.nuit : Colors.white),
+                            ),
                           ),
                         ),
                       ),
                     ),
+                    if (_telechargement) ...[
+                      const SizedBox(height: 10),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(4),
+                        child: LinearProgressIndicator(
+                          value: _total == 0 ? null : _recus / _total,
+                          minHeight: 4,
+                          backgroundColor: Encre.trait,
+                          color: texte,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        _total == 0
+                            ? '$_recus octets reçus'
+                            : '${(_recus / 1048576).toStringAsFixed(1)} sur ${(_total / 1048576).toStringAsFixed(1)} Mo · $_pourcent %',
+                        style: corps(10.5, couleur: Encre.gris),
+                      ),
+                    ],
                     const SizedBox(height: 24),
                     const Divider(),
                     _ligne('Version', a['versionNom'] as String? ?? '—'),

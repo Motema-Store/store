@@ -52,6 +52,15 @@ class MainActivity : FlutterActivity() {
                     try { startActivity(intent); resultat.success(true) }
                     catch (e: Exception) { resultat.error("OPEN", e.message, null) }
                 }
+                "versionInstallee" -> {
+                    val paquet = appel.argument<String>("package")
+                    if (paquet == null) { resultat.success(0); return@setMethodCallHandler }
+                    try {
+                        val info = packageManager.getPackageInfo(paquet, 0)
+                        val code = if (Build.VERSION.SDK_INT >= 28) info.longVersionCode else info.versionCode.toLong()
+                        resultat.success(code)
+                    } catch (e: Exception) { resultat.success(0) }
+                }
                 "peutInstaller" -> {
                     val ok = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
                         packageManager.canRequestPackageInstalls() else true
