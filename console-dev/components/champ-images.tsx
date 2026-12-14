@@ -1,6 +1,7 @@
 'use client';
 
 import { useRef, useState } from 'react';
+import { urlAffiche } from '@/lib/assets';
 
 type Cible = 'logo' | 'capture';
 
@@ -106,7 +107,7 @@ export function ChampImages({
         aria-label={carre ? 'Choisir un logo' : 'Choisir des captures'}
       >
         {carre && valeurs[0] ? (
-          <img src={valeurs[0]} alt="Logo de l’application" className="apercu-logo" />
+          <img src={urlAffiche(valeurs[0])} alt="Logo de l’application" className="apercu-logo" />
         ) : (
           <>
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -129,7 +130,7 @@ export function ChampImages({
         <div className="previews">
           {valeurs.map((url, i) => (
             <div className={`vignette-image${carre ? ' logo' : ''}`} key={url}>
-              <img src={url} alt={`Visuel ${i + 1}`} />
+              <img src={urlAffiche(url)} alt={`Visuel ${i + 1}`} />
               <button type="button" onClick={() => retirer(i)} aria-label={`Retirer le visuel ${i + 1}`}>×</button>
             </div>
           ))}

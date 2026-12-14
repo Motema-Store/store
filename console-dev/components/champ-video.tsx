@@ -1,6 +1,7 @@
 'use client';
 
 import { useRef, useState } from 'react';
+import { urlAffiche } from '@/lib/assets';
 
 export function ChampVideo({
   valeur, onChange,
@@ -73,7 +74,7 @@ export function ChampVideo({
 
       {valeur ? (
         <>
-          <video className="apercu-video" src={valeur} controls preload="metadata" />
+          <video className="apercu-video" src={urlAffiche(valeur)} controls preload="metadata" />
           <div className="video-actions">
             <button type="button" onClick={() => input.current?.click()}>Remplacer</button>
             <button type="button" onClick={() => onChange('')}>Retirer</button>

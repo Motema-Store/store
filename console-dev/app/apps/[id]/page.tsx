@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { apiServeur, dateCourte, libelleStatut, tonStatut } from '@/lib/api';
 import { Coquille } from '@/components/coquille';
+import { PresentationApp } from '@/components/presentation-app';
 
 export const dynamic = 'force-dynamic';
 
@@ -26,6 +27,8 @@ export default async function Application({ params }: { params: Promise<{ id: st
           <Link className="btn out" href="/">Retour</Link>
         </div>
       </div>
+
+      <PresentationApp app={a} />
 
       <div className="kpis" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }}>
         <div className="kpi"><span>Statut</span><b style={{ fontSize: 20, marginTop: 8 }}>

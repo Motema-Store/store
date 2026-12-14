@@ -236,7 +236,11 @@ export class DevService {
         videoUrl: z.string().max(500).refine((v) => v.startsWith('http') || v.startsWith('/v1/assets/'), 'URL ou chemin /v1/assets attendu').optional(),
         publicCible: z.string().max(120).optional(),
         secteurs: z.array(z.string().uuid()).optional(),
+        iconeUrl: z.string().max(500).refine((v) => v.startsWith('http') || v.startsWith('/v1/assets/'), 'URL ou chemin /v1/assets attendu').optional(),
+        ramMinMo: z.number().int().min(512).max(16384).optional(),
+        typeEcran: z.enum(['TOUS', 'TELEPHONE', 'TABLETTE']).optional(),
         captures: z.array(z.string().max(500).refine((v) => v.startsWith('http') || v.startsWith('/v1/assets/'), 'URL ou chemin /v1/assets attendu')).max(8).optional(),
+        capturesTablette: z.array(z.string().max(500).refine((v) => v.startsWith('http') || v.startsWith('/v1/assets/'), 'URL ou chemin /v1/assets attendu')).max(8).optional(),
         permissions: z
           .array(z.object({
             nom: z.string().max(120),
@@ -257,17 +261,30 @@ export class DevService {
          politique_confidentialite = coalesce($6, politique_confidentialite),
          video_url = coalesce($7, video_url),
          public_cible = coalesce($8, public_cible),
+         icone_url = coalesce($9, icone_url),
+         ram_min_mo = coalesce($10, ram_min_mo),
+         type_ecran = coalesce($11::text, type_ecran),
          maj_le = now()
        where id = $1`,
       [a.id, d.nom ?? null, d.descriptionCourte ?? null, d.descriptionLongue ?? null,
        d.hashtags ? JSON.stringify(d.hashtags) : null,
-       d.politiqueConfidentialite ?? null, d.videoUrl ?? null, d.publicCible ?? null],
+       d.politiqueConfidentialite ?? null, d.videoUrl ?? null, d.publicCible ?? null,
+       d.iconeUrl ?? null, d.ramMinMo ?? null, d.typeEcran ?? null],
     );
     if (d.captures) {
-      await query(`delete from capture where application_id = $1`, [a.id]);
+      await query(`delete from capture where application_id = $1 and format = 'PHONE'`, [a.id]);
       let ordre = 0;
       for (const url of d.captures) {
-        await query(`insert into capture (application_id, url, ordre) values ($1,$2,$3)`, [a.id, url, ordre++]);
+        await query(`insert into capture (application_id, url, ordre, format, largeur, hauteur)
+                     values ($1,$2,$3,'PHONE',1080,1920)`, [a.id, url, ordre++]);
+      }
+    }
+    if (d.capturesTablette) {
+      await query(`delete from capture where application_id = $1 and format = 'TABLET'`, [a.id]);
+      let ordre = 0;
+      for (const url of d.capturesTablette) {
+        await query(`insert into capture (application_id, url, ordre, format, largeur, hauteur)
+                     values ($1,$2,$3,'TABLET',2048,1536)`, [a.id, url, ordre++]);
       }
     }
     if (d.permissions) {
@@ -367,8 +384,17 @@ export class DevService {
        where s.application_id = $1 order by s.soumise_le desc limit 20`,
       [a.id],
     );
+    const captures = await query(
+      `select url, format from capture where application_id = $1 order by ordre`,
+      [a.id],
+    );
     return {
       ...(await this.resumeApp(a)),
+      videoUrl: a.video_url ?? null,
+      videoUrlTablette: a.video_url_tablette ?? null,
+      descriptionLongue: a.description_longue ?? null,
+      captures: captures.filter((x: any) => x.format !== 'TABLET').map((x: any) => x.url),
+      capturesTablette: captures.filter((x: any) => x.format === 'TABLET').map((x: any) => x.url),
       versions: versions.map((v: any) => ({
         ...this.versionResume(v),
         nombreSoumissions: Number(v.soumissions),

@@ -460,3 +460,9 @@ textarea { resize: vertical; line-height: 1.55; min-height: 96px; }
 .btn.icon { width: 40px; padding: 0; justify-content: center; }
 .app-cell { display: inline-flex; align-items: center; gap: 10px; }
 .app-mini { width: 30px; height: 30px; border-radius: 8px; background: var(--ink); color: var(--bg); display: inline-flex; align-items: center; justify-content: center; font-family: var(--serif); font-size: 14px; }
+
+.presentation-grid { display: grid; grid-template-columns: 180px 1fr 160px 210px; gap: 16px; align-items: start; }
+.presentation-grid .full { grid-column: 1 / -1; }
+.presentation-actions { display: flex; gap: 12px; align-items: center; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
+@media (max-width: 800px) { .presentation-grid { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 600px) { .presentation-grid { grid-template-columns: 1fr; } }
