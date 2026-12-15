@@ -27,6 +27,9 @@ class Api {
 
   String? jeton;
 
+  /// Appelé par Session pour renouveler le jeton après un 401.
+  Future<bool> Function()? renouveler;
+
   /// Résout un chemin d’asset renvoyé par l’API (`/v1/assets/...`).
   static String? assetUrl(String? chemin) {
     if (chemin == null || chemin.isEmpty) return null;
@@ -127,31 +130,56 @@ class Api {
     }
   }
 
-  Future<dynamic> get(String chemin) async =>
-      _lire(await _envoyer(() => _client.get(Uri.parse('$base$chemin'), headers: _entetes())));
+  Future<dynamic> _requete(
+    Future<http.Response> Function() envoi, {
+    required String chemin,
+  }) async {
+    var r = await _envoyer(envoi);
+    if (r.statusCode == 401 &&
+        renouveler != null &&
+        !chemin.startsWith('/auth/')) {
+      if (await renouveler!()) {
+        r = await _envoyer(envoi);
+      }
+    }
+    return _lire(r);
+  }
 
-  Future<dynamic> post(String chemin, [Map<String, dynamic>? corps]) async => _lire(
-        await _envoyer(() => _client.post(
+  Future<dynamic> get(String chemin) async => _requete(
+        () => _client.get(Uri.parse('$base$chemin'), headers: _entetes()),
+        chemin: chemin,
+      );
+
+  Future<dynamic> post(String chemin, [Map<String, dynamic>? corps]) async => _requete(
+        () => _client.post(
           Uri.parse('$base$chemin'),
           headers: _entetes(json: corps != null),
           body: corps == null ? null : jsonEncode(corps),
-        )),
+        ),
+        chemin: chemin,
       );
 
-  Future<dynamic> patch(String chemin, Map<String, dynamic> corps) async => _lire(
-        await _envoyer(() => _client.patch(
+  Future<dynamic> patch(String chemin, Map<String, dynamic> corps) async => _requete(
+        () => _client.patch(
           Uri.parse('$base$chemin'),
           headers: _entetes(json: true),
           body: jsonEncode(corps),
-        )),
+        ),
+        chemin: chemin,
       );
 
-  Future<dynamic> delete(String chemin) async =>
-      _lire(await _envoyer(() => _client.delete(Uri.parse('$base$chemin'), headers: _entetes())));
+  Future<dynamic> delete(String chemin) async => _requete(
+        () => _client.delete(Uri.parse('$base$chemin'), headers: _entetes()),
+        chemin: chemin,
+      );
 
-  Future<dynamic> put(String chemin, Map<String, dynamic> corps) async => _lire(
-        await http.put(Uri.parse('$base$chemin'),
-            headers: _entetes(json: true), body: jsonEncode(corps)),
+  Future<dynamic> put(String chemin, Map<String, dynamic> corps) async => _requete(
+        () => _client.put(
+          Uri.parse('$base$chemin'),
+          headers: _entetes(json: true),
+          body: jsonEncode(corps),
+        ),
+        chemin: chemin,
       );
 
   // ------------------------------------------------------------------ appels

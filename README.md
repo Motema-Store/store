@@ -69,6 +69,10 @@ recette/      plan de recette et 106 cas
 
 Un écran de chargement HTML (cœur Motema, nom, barre) est affiché avant le premier rendu Flutter et retiré sur `flutter-first-frame`. Il évite la page blanche pendant le téléchargement de CanvasKit et des assets.
 
+## Session
+
+Le jeton d'accès et le jeton de rafraîchissement sont conservés localement. Un 401 déclenche un rafraîchissement automatique (une seule requête de renouvellement à la fois) et la requête initiale est rejouée. Le dernier profil est mis en cache pour rester connecté hors ligne.
+
 ## Données de démonstration
 
 Les empreintes SHA-256 et tailles des artefacts sont recalculées depuis les fichiers réels (`scripts/recalculer-empreintes.mjs`, aussi intégré au seed). Les applications de démonstration sont servies comme de vrais APK signés (`assets-public/demo-apks`) et non comme des archives factices.
