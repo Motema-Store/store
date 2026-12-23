@@ -29,13 +29,11 @@ class _MotemaLoaderState extends State<MotemaLoader>
   void didChangeDependencies() {
     super.didChangeDependencies();
     final reduit = MediaQuery.of(context).disableAnimations;
-    if (reduit != _reduit) {
-      _reduit = reduit;
-      if (reduit) {
-        _controle.stop();
-      } else if (!_controle.isAnimating) {
-        _controle.repeat();
-      }
+    _reduit = reduit;
+    if (reduit) {
+      _controle.stop();
+    } else if (!_controle.isAnimating) {
+      _controle.repeat();
     }
   }
 
@@ -69,7 +67,7 @@ class _MotemaLoaderState extends State<MotemaLoader>
           animation: _controle,
           builder: (context, _) => CustomPaint(
             painter: _PeintreMotema(
-              angle: _angle(_controle.value),
+              angle: _reduit ? 0 : _angle(_controle.value),
               principal: principal,
               azur: Encre.azur,
             ),
