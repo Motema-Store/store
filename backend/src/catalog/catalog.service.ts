@@ -169,6 +169,16 @@ export class CatalogService {
   }
 
   async accueil(secteur?: string) {
+    const pubs = await query(
+      `${BASE} where a.statut = 'PUBLIEE'
+         and a.promotion_rang is not null
+         and (a.promotion_jusqu is null or a.promotion_jusqu > now())
+       order by a.promotion_rang asc, a.maj_le desc limit 10`,
+    );
+    const promotions = pubs.map((r) => ({ ...this.resume(r), promotionRang: Number(r.promotion_rang) }));
+    const parColonne = Math.ceil(promotions.length / 2);
+    const colonnes = [promotions.slice(0, parColonne), promotions.slice(parColonne)];
+
     const nouveautes = await this.selection([`a.statut = 'PUBLIEE'`], [], 'a.maj_le desc, a.id desc', 6, null);
     const jeux = await this.selection(
       [`a.statut = 'PUBLIEE'`, `a.rubrique = 'JEU'`], [], 'a.maj_le desc, a.id desc', 6, null,
@@ -189,6 +199,7 @@ export class CatalogService {
        order by (select count(*) from favori f where f.application_id = a.id) desc,
                 installations desc, a.maj_le desc limit 6`,
     );
+
     const sections: any[] = [
       { titre: 'Sélection Motema', type: 'EDITORIAL', explication: 'Choisie par l’équipe',
         elements: selection.map((r) => this.resume(r)) },
@@ -199,23 +210,35 @@ export class CatalogService {
         elements: populaires.map((r) => this.resume(r)) },
       { titre: 'Jeux', type: 'CATEGORIE' as const, explication: null, elements: jeux.data },
     ];
-    const promos = await query(
-      `${BASE} where a.statut = 'PUBLIEE'
-         and a.promotion_rang is not null
-         and (a.promotion_jusqu is null or a.promotion_jusqu > now())
-       order by a.promotion_rang asc, a.maj_le desc limit 10`,
+
+    // Une publicité glissée par catégorie : on prend la première promotion disponible
+    // qui n'a pas encore été placée dans les colonnes du haut.
+    const cats = await query(
+      `select c.id, c.libelle, count(a.id)::int as n
+         from categorie c join application a on a.categorie_id = c.id
+        where c.rubrique = 'APPLICATION' and a.statut = 'PUBLIEE'
+        group by c.id, c.libelle having count(a.id) > 0
+        order by c.libelle asc limit 4`,
     );
-    if (promos.length > 0) {
+    for (const c of cats) {
+      const deja = promotions.map((p) => p.id);
+      const pubCat = await one(
+        `${BASE} where a.statut = 'PUBLIEE' and a.categorie_id = $1 and a.id <> all($2::uuid[])`,
+        [c.id, deja],
+      );
+      if (!pubCat) continue;
+      const elements = await query(
+        `${BASE} where a.statut = 'PUBLIEE' and a.categorie_id = $1 order by a.maj_le desc limit 6`,
+        [c.id],
+      );
+      const pubResume = this.resume(pubCat);
       sections.push({
-        titre: 'Événements', type: 'EVENEMENT',
-        explication: 'Sorties et promotions à ne pas manquer',
-        elements: promos.map((r) => this.resume(r)),
+        titre: c.libelle, type: 'CATEGORIE', explication: null,
+        elements: elements.map((r) => this.resume(r)),
+        publicite: pubResume,
       });
     }
-    return {
-      sections,
-      promotions: promos.map((r) => ({ ...this.resume(r), promotionRang: Number(r.promotion_rang) })),
-    };
+    return { promotions, colonnes, sections };
   }
 
   async rechercher(q: string, f: { rubrique?: string; secteur?: string; cursor?: string; limit?: string }) {

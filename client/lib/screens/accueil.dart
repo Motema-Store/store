@@ -5,7 +5,7 @@ import '../theme.dart';
 import '../adaptive.dart';
 import '../widgets/marque.dart';
 import '../widgets/image_api.dart';
-import '../widgets/carrousel_promos.dart';
+import '../widgets/promotions_colonnes.dart';
 import '../widgets/barre_navigation.dart';
 import '../widgets/bandeau_hors_ligne.dart';
 import '../cache_local.dart';
@@ -27,7 +27,7 @@ class Accueil extends StatefulWidget {
 
 class _AccueilState extends State<Accueil> {
   List<Map<String, dynamic>>? _sections;
-  List<Map<String, dynamic>> _promotions = [];
+  List<List<Map<String, dynamic>>> _colonnes = [];
   List<Map<String, dynamic>> _recommandes = [];
   String _raisonRecommandation = 'D’après vos favoris';
   String? _erreur;
@@ -48,7 +48,9 @@ class _AccueilState extends State<Accueil> {
       await CacheLocal.accueil(s);
       setState(() {
         _sections = (s['sections'] as List).cast<Map<String, dynamic>>();
-        _promotions = ((s['promotions'] as List?) ?? []).cast<Map<String, dynamic>>();
+        _colonnes = ((s['colonnes'] as List?) ?? const [])
+            .map((c) => (c as List).cast<Map<String, dynamic>>())
+            .toList();
         _erreur = null;
       });
       if (session.connecte) _chargerRecommandations(session.api);
@@ -57,7 +59,9 @@ class _AccueilState extends State<Accueil> {
       if (cache != null) {
         setState(() {
           _sections = (cache['sections'] as List).cast<Map<String, dynamic>>();
-          _promotions = ((cache['promotions'] as List?) ?? []).cast<Map<String, dynamic>>();
+          _colonnes = ((cache['colonnes'] as List?) ?? const [])
+              .map((c) => (c as List).cast<Map<String, dynamic>>())
+              .toList();
           _erreur = null;
         });
       } else {
@@ -70,7 +74,9 @@ class _AccueilState extends State<Accueil> {
       if (cache != null) {
         setState(() {
           _sections = (cache['sections'] as List).cast<Map<String, dynamic>>();
-          _promotions = ((cache['promotions'] as List?) ?? []).cast<Map<String, dynamic>>();
+          _colonnes = ((cache['colonnes'] as List?) ?? const [])
+              .map((c) => (c as List).cast<Map<String, dynamic>>())
+              .toList();
           _erreur = null;
         });
       } else {
@@ -141,8 +147,6 @@ class _AccueilState extends State<Accueil> {
     }
 
     return LayoutBuilder(builder: (context, contraintes) {
-      final rail = contraintes.maxWidth >= Paliers.compact;
-      final etendu = contraintes.maxWidth >= 1100;
       final largeurCarte = contraintes.maxWidth >= Paliers.expanded
           ? 148.0
           : contraintes.maxWidth >= Paliers.medium
@@ -235,8 +239,8 @@ class _AccueilState extends State<Accueil> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(24, 0, 0, 24),
           children: [
-            if (_promotions.isNotEmpty) ...[
-              CarrouselPromos(api: session.api, promotions: _promotions),
+            if (_colonnes.isNotEmpty) ...[
+              PromotionsColonnes(api: session.api, colonnes: _colonnes),
               const SizedBox(height: 18),
             ],
             if (_erreur != null)
@@ -299,15 +303,21 @@ class _AccueilState extends State<Accueil> {
                       ),
                     ),
                     SizedBox(
-                      height: 140,
+                      height: 158,
                       child: ListView.separated(
                         scrollDirection: Axis.horizontal,
                         padding: const EdgeInsets.only(right: 24),
-                        itemCount: (section['elements'] as List).length,
+                        itemCount: (section['elements'] as List).length + (section['publicite'] != null ? 1 : 0),
                         separatorBuilder: (_, __) => const SizedBox(width: 16),
                         itemBuilder: (context, i) {
-                          final a = (section['elements'] as List)[i] as Map<String, dynamic>;
-                          return _Carte(app: a, largeur: largeurCarte);
+                          final elements = section['elements'] as List;
+                          if (i < elements.length) {
+                            return _Carte(app: elements[i] as Map<String, dynamic>, largeur: largeurCarte);
+                          }
+                          return _CartePub(
+                            app: section['publicite'] as Map<String, dynamic>,
+                            largeur: largeurCarte,
+                          );
                         },
                       ),
                     ),
@@ -333,42 +343,69 @@ class _AccueilState extends State<Accueil> {
         ),
       );
 
-      if (!rail) {
-        return Scaffold(
-          bottomNavigationBar:
-              BarreNavigation(index: 0, onSelected: aller),
-          body: SafeArea(child: centre),
-        );
-      }
-
       return Scaffold(
-        body: SafeArea(
-          child: Row(children: [
-            NavigationRail(
-              backgroundColor: sombre ? Encre.papierSombre : Colors.white,
-              indicatorColor: sombre ? const Color(0xFF1B2940) : Encre.fond,
-              selectedIndex: 0,
-              extended: etendu,
-              labelType: etendu ? NavigationRailLabelType.none : NavigationRailLabelType.all,
-              minExtendedWidth: 184,
-              onDestinationSelected: aller,
-              leading: const Padding(
-                padding: EdgeInsets.only(top: 8, bottom: 16),
-                child: Marque('motema', taille: 34, rayon: 17),
-              ),
-              destinations: const [
-                NavigationRailDestination(icon: Icon(Icons.home_rounded), label: Text('Accueil')),
-                NavigationRailDestination(icon: Icon(Icons.sports_esports_rounded), label: Text('Jeux')),
-                NavigationRailDestination(icon: Icon(Icons.download_rounded), label: Text('À moi')),
-                NavigationRailDestination(icon: Icon(Icons.person_rounded), label: Text('Profil')),
-              ],
-            ),
-            VerticalDivider(width: 1, color: Encre.trait),
-            Expanded(child: centre),
-          ]),
-        ),
+        extendBody: true,
+        bottomNavigationBar: BarreNavigation(index: 0, onSelected: aller),
+        body: SafeArea(child: centre),
       );
     });
+  }
+}
+
+class _CartePub extends StatelessWidget {
+  const _CartePub({required this.app, this.largeur = 124});
+  final Map<String, dynamic> app;
+  final double largeur;
+
+  @override
+  Widget build(BuildContext context) {
+    final sombre = Theme.of(context).brightness == Brightness.dark;
+    final texte = sombre ? Encre.texteSombre : Encre.nuit;
+    return GestureDetector(
+      onTap: () => Navigator.of(context).push(MaterialPageRoute(
+        builder: (_) => Fiche(slug: app['slug'] as String),
+      )),
+      child: SizedBox(
+        width: largeur,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          SizedBox(
+            width: largeur,
+            height: 112,
+            child: Stack(fit: StackFit.expand, children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(14),
+                child: ImageApi(
+                  api: SessionScope.of(context).api,
+                  chemin: (app['banniereUrl'] as String?) ?? (app['iconeUrl'] as String?),
+                  fit: BoxFit.cover,
+                  repli: ColoredBox(color: Encre.nuit),
+                ),
+              ),
+              Positioned(
+                left: 6, top: 6,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: const Color(0xCC0A1220),
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: const Text('SPONSORISÉ',
+                      style: TextStyle(fontFamily: 'Archivo', fontSize: 8,
+                          fontWeight: FontWeight.w600, color: Colors.white, letterSpacing: .4)),
+                ),
+              ),
+            ]),
+          ),
+          const SizedBox(height: 6),
+          Text(app['nom'] as String? ?? '',
+              maxLines: 1, overflow: TextOverflow.ellipsis,
+              style: corps(11.5, poids: FontWeight.w600, couleur: texte)),
+          Text((app['editeur'] as Map?)?['nomPublic'] as String? ?? '',
+              maxLines: 1, overflow: TextOverflow.ellipsis,
+              style: corps(10, couleur: Encre.gris)),
+        ]),
+      ),
+    );
   }
 }
 
