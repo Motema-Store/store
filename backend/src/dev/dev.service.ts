@@ -663,4 +663,113 @@ export class DevService {
     );
     return { id: m!.id, auteur: 'EDITEUR', corps: m!.corps, creeLe: m!.cree_le };
   }
+
+  // ------------------------------------------------------------ sponsoring
+  private async debutSlot(
+    type: 'CARROUSEL' | 'CATEGORIE', rang: number | null, categorieId: string | null, exclure?: string,
+  ): Promise<Date> {
+    const args: any[] = [type];
+    let sql = `select max(fin_le) as fin from sponsoring
+               where type = $1 and statut in ('APPROUVE','ACTIF') and fin_le > now() and `;
+    if (type === 'CARROUSEL') { args.push(rang); sql += `rang = $${args.length}`; }
+    else { args.push(categorieId); sql += `categorie_id = $${args.length}`; }
+    if (exclure) { args.push(exclure); sql += ` and id <> $${args.length}`; }
+    const r = await one<any>(sql, args);
+    const maintenant = new Date();
+    const debut = r?.fin ? new Date(r.fin) : maintenant;
+    return debut > maintenant ? debut : maintenant;
+  }
+
+  async optionsSponsoring(compte: any) {
+    this.editeurDe(compte);
+    const carrousel: any[] = [];
+    for (let rang = 1; rang <= 10; rang++) {
+      const debut = await this.debutSlot('CARROUSEL', rang, null);
+      carrousel.push({ rang, prochaineDisponibilite: debut, occupe: debut > new Date() });
+    }
+    const categories = await query(
+      `select c.id, c.libelle, count(a.id)::int as n
+         from categorie c join application a on a.categorie_id = c.id
+        where c.rubrique = 'APPLICATION' and a.statut = 'PUBLIEE'
+        group by c.id, c.libelle having count(a.id) > 0 order by c.libelle`,
+    );
+    const cats: any[] = [];
+    for (const c of categories) {
+      const debut = await this.debutSlot('CATEGORIE', null, c.id);
+      cats.push({ id: c.id, libelle: c.libelle, applications: Number(c.n), prochaineDisponibilite: debut });
+    }
+    return { carrousel, categories: cats, paiementsActifs: false, gratuit: true, prixCentimes: 0,
+      durees: [7, 15, 30, 60, 90] };
+  }
+
+  async listerSponsoring(compte: any) {
+    const editeurId = this.editeurDe(compte);
+    const rows = await query(
+      `select sp.*, a.nom as app_nom, a.slug as app_slug, a.icone_url as app_icone,
+              c.libelle as cat_libelle
+         from sponsoring sp join application a on a.id = sp.application_id
+         left join categorie c on c.id = sp.categorie_id
+        where sp.editeur_id = $1 order by sp.cree_le desc limit 100`,
+      [editeurId],
+    );
+    return { data: rows.map((r: any) => ({
+      id: r.id, applicationId: r.application_id, application: r.app_nom, slug: r.app_slug,
+      iconeUrl: r.app_icone, type: r.type, rang: r.rang, categorieId: r.categorie_id,
+      categorie: r.cat_libelle, dureeJours: r.duree_jours, statut: r.statut,
+      debutLe: r.debut_le, finLe: r.fin_le, prixCentimes: r.prix_centimes, gratuit: r.gratuit,
+      motif: r.motif, creeLe: r.cree_le,
+    })), paiementsActifs: false };
+  }
+
+  async demanderSponsoring(compte: any, brut: unknown) {
+    const editeurId = this.editeurDe(compte);
+    const d = parse(z.object({
+      applicationId: z.string().uuid(),
+      type: z.enum(['CARROUSEL', 'CATEGORIE']),
+      rang: z.number().int().min(1).max(10).optional(),
+      categorieId: z.string().uuid().optional(),
+      dureeJours: z.number().int().min(1).max(365),
+    }), brut);
+    const app = await one<any>(
+      `select id from application where id = $1 and editeur_id = $2 and statut = 'PUBLIEE'`,
+      [d.applicationId, editeurId],
+    );
+    if (!app) throw introuvable('Cette application publiée');
+    if (d.type === 'CARROUSEL' && !d.rang) {
+      throw new ApiError(422, 'RANG_REQUIS', 'Rang requis', 'Choisissez un rang de carrousel entre 1 et 10.');
+    }
+    if (d.type === 'CATEGORIE') {
+      if (!d.categorieId) throw new ApiError(422, 'CATEGORIE_REQUISE', 'Catégorie requise', 'Choisissez une catégorie.');
+      const cat = await one(`select id from categorie where id = $1`, [d.categorieId]);
+      if (!cat) throw introuvable('Cette catégorie');
+    }
+    const rang = d.type === 'CARROUSEL' ? d.rang! : null;
+    const cat = d.type === 'CATEGORIE' ? d.categorieId! : null;
+    const debut = await this.debutSlot(d.type, rang, cat);
+    const fin = new Date(debut.getTime() + d.dureeJours * 86400000);
+    const r = await one<any>(
+      `insert into sponsoring (application_id, editeur_id, type, rang, categorie_id, duree_jours,
+                               statut, debut_le, fin_le, prix_centimes, gratuit)
+       values ($1,$2,$3,$4,$5,$6,'DEMANDE',$7,$8,0,true) returning *`,
+      [d.applicationId, editeurId, d.type, rang, cat, d.dureeJours, debut, fin],
+    );
+    return {
+      id: r!.id, statut: r!.statut, debutLe: r!.debut_le, finLe: r!.fin_le,
+      dureeJours: r!.duree_jours, gratuit: true, prixCentimes: 0,
+      message: 'Demande enregistrée. L’administration validera le placement.',
+    };
+  }
+
+  async annulerSponsoring(compte: any, id: string) {
+    const editeurId = this.editeurDe(compte);
+    const r = await one<any>(
+      `update sponsoring set statut = 'ANNULE', decide_le = now(), motif = 'Annulée par l’éditeur'
+       where id = $1 and editeur_id = $2 and statut = 'DEMANDE' returning id`,
+      [id, editeurId],
+    );
+    if (!r) throw new ApiError(409, 'ANNULATION_IMPOSSIBLE', 'Annulation impossible',
+      'Seule une demande en attente peut être annulée.');
+    return { id: r.id, statut: 'ANNULE' };
+  }
+
 }

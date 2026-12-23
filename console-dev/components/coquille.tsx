@@ -11,6 +11,7 @@ const ICONES: Record<string, React.ReactNode> = {
   apps: <><path d="M6.5 3h7l4.5 4.5V21H6.5z" /><path d="M13.5 3v4.5H18" /></>,
   soumissions: <><circle cx="12" cy="12" r="8.5" /><path d="M12 7v5l3.5 2" /></>,
   compte: <><circle cx="12" cy="8" r="4.2" /><path d="M4.6 21c1.2-4 3.9-6 7.4-6s6.2 2 7.4 6" /></>,
+  promo: <><path d="M4 9v6h4l5 4V5L8 9H4Z" /><path d="M17 9a4 4 0 0 1 0 6" /></>,
   soleil: <><circle cx="12" cy="12" r="4" /><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.2 5.2l1.4 1.4M17.4 17.4l1.4 1.4M18.8 5.2l-1.4 1.4M6.6 17.4l-1.4 1.4" /></>,
   lune: <path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z" />,
 };
@@ -26,7 +27,7 @@ function Icone({ nom }: { nom: string }) {
 
 export function Coquille({
   compte, actif, children,
-}: { compte: Compte; actif: 'tableau' | 'apps' | 'soumissions' | 'compte'; children: React.ReactNode }) {
+}: { compte: Compte; actif: 'tableau' | 'apps' | 'soumissions' | 'compte' | 'sponsoring'; children: React.ReactNode }) {
   const router = useRouter();
   const [theme, setTheme] = useState<'light' | 'dark'>('light');
   const [menuOuvert, setMenuOuvert] = useState(false);
@@ -74,6 +75,7 @@ export function Coquille({
           <Link href="/" className={actif === 'tableau' ? 'on' : ''}><Icone nom="tableau" />Tableau de bord</Link>
           <Link href="/apps" className={actif === 'apps' ? 'on' : ''}><Icone nom="apps" />Applications</Link>
           <Link href="/submissions" className={actif === 'soumissions' ? 'on' : ''}><Icone nom="soumissions" />Soumissions</Link>
+          <Link href="/sponsoring" className={actif === 'sponsoring' ? 'on' : ''}><Icone nom="promo" />Sponsoring</Link>
           <Link href="/compte" className={actif === 'compte' ? 'on' : ''}><Icone nom="compte" />Profil éditeur</Link>
         </nav>
         <div className="foot">

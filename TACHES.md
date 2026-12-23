@@ -28,6 +28,13 @@
 - [x] PWA : manifest complété (scope, langue, display_override) et coque mise en cache par le service worker Flutter.
 - [x] Reprise de téléchargement par requête Range quand le serveur la prend en charge.
 
+## Sponsoring / publicités
+- [x] Table `sponsoring` (carrousel 1–10 et catégorie), demandes éditeurs, validation admin, dates, durée, statut, gratuité.
+- [x] Console développeur : page Sponsoring, packs carrousel/catégorie, durée, début estimé selon l’occupation, annulation d’une demande.
+- [x] Console admin : liste exhaustive, filtres, approbation, refus, arrêt immédiat, modification du rang, des dates, de la durée et de la catégorie.
+- [x] Accueil : utilise les campagnes actives ; repli sur les anciens rangs manuels s’il n’y en a pas.
+- [x] Paiements désactivés : toutes les demandes sont gratuites pour l’instant.
+
 ## À faire
 - [x] Fiche application : logo, nom et cœur à gauche, petit bouton Installer rond à droite ; aperçus puis vidéo puis description ; informations techniques tout en bas, petites et repliées avec Voir plus / Voir moins.
 - [x] Console développeur : enregistrer l'application et sa première version en une seule validation, puis gérer les versions suivantes.

@@ -559,4 +559,103 @@ export class AdminService {
       })),
     };
   }
+
+
+  private async debutSlot(type: string, rang: number | null, categorieId: string | null, exclure?: string): Promise<Date> {
+    const args: any[] = [type];
+    let sql = `select max(fin_le) as fin from sponsoring
+               where type = $1 and statut in ('APPROUVE','ACTIF') and fin_le > now() and `;
+    if (type === 'CARROUSEL') { args.push(rang); sql += `rang = $${args.length}`; }
+    else { args.push(categorieId); sql += `categorie_id = $${args.length}`; }
+    if (exclure) { args.push(exclure); sql += ` and id <> $${args.length}`; }
+    const r = await one<any>(sql, args);
+    const maintenant = new Date();
+    const debut = r?.fin ? new Date(r.fin) : maintenant;
+    return debut > maintenant ? debut : maintenant;
+  }
+
+  // ------------------------------------------------------------ sponsoring
+  async sponsorings(statut?: string) {
+    const args: any[] = [];
+    let where = '';
+    if (statut) { args.push(statut); where = `where sp.statut = $1`; }
+    const rows = await query(
+      `select sp.*, a.nom as app_nom, a.slug as app_slug, a.icone_url as app_icone,
+              e.nom_public as ed_nom, c.libelle as cat_libelle
+         from sponsoring sp
+         join application a on a.id = sp.application_id
+         join editeur e on e.id = sp.editeur_id
+         left join categorie c on c.id = sp.categorie_id
+         ${where}
+        order by sp.cree_le desc limit 300`,
+      args,
+    );
+    return { data: rows.map((r: any) => ({
+      id: r.id, applicationId: r.application_id, application: r.app_nom, slug: r.app_slug,
+      iconeUrl: r.app_icone, editeur: r.ed_nom, type: r.type, rang: r.rang,
+      categorieId: r.categorie_id, categorie: r.cat_libelle, dureeJours: r.duree_jours,
+      statut: r.statut, debutLe: r.debut_le, finLe: r.fin_le,
+      prixCentimes: r.prix_centimes, gratuit: r.gratuit, motif: r.motif, creeLe: r.cree_le,
+      decideLe: r.decide_le,
+    })), promotionsMax: 10, paiementsActifs: false };
+  }
+
+  async modifierSponsoring(id: string, brut: unknown, compte: any) {
+    const d = parse(z.object({
+      statut: z.enum(['DEMANDE', 'APPROUVE', 'ACTIF', 'TERMINE', 'REFUSE', 'ANNULE']).optional(),
+      rang: z.number().int().min(1).max(10).nullable().optional(),
+      categorieId: z.string().uuid().nullable().optional(),
+      dureeJours: z.number().int().min(1).max(365).optional(),
+      debutLe: z.string().datetime().nullable().optional(),
+      finLe: z.string().datetime().nullable().optional(),
+      motif: z.string().max(500).optional(),
+    }), brut);
+    const sp = await query(
+      `select * from sponsoring where id = $1`, [id],
+    );
+    if (!sp[0]) throw introuvable('Ce sponsoring');
+    const r = sp[0];
+    const statut = d.statut ?? r.statut;
+    const duree = d.dureeJours ?? r.duree_jours;
+    const rang = d.rang === undefined ? r.rang : d.rang;
+    const cat = d.categorieId === undefined ? r.categorie_id : d.categorieId;
+    const type = r.type;
+    if (type === 'CARROUSEL' && (rang === null || rang < 1 || rang > 10)) {
+      throw new ApiError(422, 'RANG_INVALIDE', 'Rang invalide', 'Le rang doit être compris entre 1 et 10.');
+    }
+    if (type === 'CATEGORIE' && !cat) {
+      throw new ApiError(422, 'CATEGORIE_REQUISE', 'Catégorie requise', 'Ce sponsoring doit avoir une catégorie.');
+    }
+    let debut: Date | null = d.debutLe !== undefined
+      ? (d.debutLe ? new Date(d.debutLe) : null)
+      : (r.debut_le ? new Date(r.debut_le) : null);
+    let fin: Date | null = d.finLe !== undefined
+      ? (d.finLe ? new Date(d.finLe) : null)
+      : (r.fin_le ? new Date(r.fin_le) : null);
+    const actif = statut === 'APPROUVE' || statut === 'ACTIF';
+    if (actif) {
+      if (d.debutLe === undefined && d.finLe === undefined && d.dureeJours === undefined) {
+        debut = await this.debutSlot(type, rang, cat, id);
+        fin = new Date(debut.getTime() + duree * 86400000);
+      } else {
+        if (!debut) debut = new Date();
+        if (!fin || d.dureeJours !== undefined) {
+          fin = new Date(debut.getTime() + duree * 86400000);
+        }
+      }
+    }
+    if (statut === 'TERMINE' && d.finLe === undefined) fin = new Date();
+    await query(
+      `update sponsoring set statut = $2, rang = $3, categorie_id = $4, duree_jours = $5,
+              debut_le = $6, fin_le = $7, motif = coalesce($8, motif),
+              decide_le = case when $2 in ('APPROUVE','ACTIF','TERMINE','REFUSE','ANNULE') then now() else decide_le end
+       where id = $1`,
+      [id, statut, rang, cat, duree, debut, fin, d.motif ?? null],
+    );
+    await journaliser(this.acteur(compte), 'sponsoring.modifier', 'sponsoring', id,
+      { statut, rang, categorieId: cat, dureeJours: duree, debutLe: debut, finLe: fin });
+    return { id, statut, rang, categorieId: cat, dureeJours: duree, debutLe: debut, finLe: fin,
+      gratuit: true, prixCentimes: 0 };
+  }
+
 }

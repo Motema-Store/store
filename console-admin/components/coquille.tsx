@@ -34,7 +34,7 @@ const LIENS: Array<[string, string, string]> = [
   ['/file', 'file', 'File de validation'],
   ['/editeurs', 'editeurs', 'Éditeurs'],
   ['/catalogue', 'catalogue', 'Catalogue'],
-  ['/promotions', 'promotions', 'Promotions'],
+  ['/sponsoring', 'promotions', 'Sponsoring'],
   ['/signalements', 'signalements', 'Signalements'],
   ['/utilisateurs', 'utilisateurs', 'Utilisateurs'],
   ['/journal', 'journal', 'Journal d’audit'],

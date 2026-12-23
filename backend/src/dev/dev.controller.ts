@@ -114,4 +114,30 @@ export class DevController {
   repondre(@Req() req: Request, @Param('submissionId') id: string, @Body() body: unknown) {
     return this.dev.repondre((req as any).compte, id, body);
   }
+
+  @Get('dev/sponsoring/options')
+  @UseGuards(ConsoleGuard)
+  optionsSponsoring(@Req() req: Request) {
+    return this.dev.optionsSponsoring((req as any).compte);
+  }
+
+  @Get('dev/sponsorings')
+  @UseGuards(ConsoleGuard)
+  mesSponsorings(@Req() req: Request) {
+    return this.dev.listerSponsoring((req as any).compte);
+  }
+
+  @Post('dev/sponsorings')
+  @HttpCode(201)
+  @UseGuards(ConsoleGuard)
+  demanderSponsoring(@Req() req: Request, @Body() body: unknown) {
+    return this.dev.demanderSponsoring((req as any).compte, body);
+  }
+
+  @Delete('dev/sponsorings/:id')
+  @UseGuards(ConsoleGuard)
+  annulerSponsoring(@Req() req: Request, @Param('id') id: string) {
+    return this.dev.annulerSponsoring((req as any).compte, id);
+  }
+
 }

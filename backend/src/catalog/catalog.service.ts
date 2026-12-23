@@ -169,15 +169,26 @@ export class CatalogService {
   }
 
   async accueil(secteur?: string) {
-    const pubs = await query(
+    const pubsActives = await query(
+      `${BASE} where a.statut = 'PUBLIEE'
+         and exists (select 1 from sponsoring sp where sp.application_id = a.id
+           and sp.type = 'CARROUSEL' and sp.statut in ('APPROUVE','ACTIF')
+           and sp.debut_le <= now() and sp.fin_le > now())
+       order by (select min(sp.rang) from sponsoring sp where sp.application_id = a.id
+           and sp.type = 'CARROUSEL' and sp.statut in ('APPROUVE','ACTIF')
+           and sp.debut_le <= now() and sp.fin_le > now()) asc limit 10`,
+    );
+    const pubsLegacy = await query(
       `${BASE} where a.statut = 'PUBLIEE'
          and a.promotion_rang is not null
          and (a.promotion_jusqu is null or a.promotion_jusqu > now())
        order by a.promotion_rang asc, a.maj_le desc limit 10`,
     );
+    const pubs = pubsActives.length > 0 ? pubsActives : pubsLegacy;
     const promotions = pubs.map((r) => ({ ...this.resume(r), promotionRang: Number(r.promotion_rang) }));
     const parColonne = Math.ceil(promotions.length / 2);
-    const colonnes = [promotions.slice(0, parColonne), promotions.slice(parColonne)];
+    const colonnes = [promotions.slice(0, parColonne), promotions.slice(parColonne)]
+      .filter((c) => c.length > 0);
 
     const nouveautes = await this.selection([`a.statut = 'PUBLIEE'`], [], 'a.maj_le desc, a.id desc', 6, null);
     const jeux = await this.selection(
@@ -223,8 +234,12 @@ export class CatalogService {
     for (const c of cats) {
       const deja = promotions.map((p) => p.id);
       const pubCat = await one(
-        `${BASE} where a.statut = 'PUBLIEE' and a.categorie_id = $1 and a.id <> all($2::uuid[])`,
-        [c.id, deja],
+        `${BASE} where a.statut = 'PUBLIEE' and a.categorie_id = $1
+           and exists (select 1 from sponsoring sp where sp.application_id = a.id
+             and sp.type = 'CATEGORIE' and sp.categorie_id = $1
+             and sp.statut in ('APPROUVE','ACTIF') and sp.debut_le <= now() and sp.fin_le > now())
+         limit 1`,
+        [c.id],
       );
       if (!pubCat) continue;
       const elements = await query(

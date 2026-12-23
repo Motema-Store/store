@@ -176,4 +176,17 @@ export class AdminController {
   audit(@Query('limit') limit?: string) {
     return this.admin.audit(Number(limit) || 50);
   }
+
+  @Get('sponsorings')
+  @Roles('SUPER_ADMIN', 'ADMIN')
+  sponsorings(@Query('statut') statut?: string) {
+    return this.admin.sponsorings(statut);
+  }
+
+  @Put('sponsorings/:id')
+  @Roles('SUPER_ADMIN', 'ADMIN')
+  modifierSponsoring(@Req() req: Request, @Param('id') id: string, @Body() body: unknown) {
+    return this.admin.modifierSponsoring(id, body, (req as any).compte);
+  }
+
 }
