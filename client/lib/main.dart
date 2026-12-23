@@ -7,6 +7,8 @@ import 'theme.dart';
 import 'screens/accueil.dart';
 import 'widgets/coeur_chargement.dart';
 
+final _chronoDemarrage = Stopwatch()..start();
+
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   // Sur le web, l'arbre d'accessibilité rend l'application pilotable par un
@@ -18,6 +20,9 @@ void main() {
   final api = Api();
   final session = Session(api);
   runApp(Motema(session: session));
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    debugPrint('motema.perf demarrage_ms=${_chronoDemarrage.elapsedMilliseconds}');
+  });
 }
 
 class Motema extends StatefulWidget {

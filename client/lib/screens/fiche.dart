@@ -197,6 +197,7 @@ class _FicheState extends State<Fiche> with WidgetsBindingObserver {
       _total = (a['tailleOctets'] as num?)?.toInt() ?? 0;
     });
     final morceaux = <Uint8List>[];
+    final chrono = Stopwatch()..start();
     var recus = 0;
     try {
       final billet = await session.api.billet(a['id'] as String, versionId);
@@ -225,6 +226,7 @@ class _FicheState extends State<Fiche> with WidgetsBindingObserver {
         octets.setRange(pos, pos + m.length, m);
         pos += m.length;
       }
+      debugPrint('motema.perf telechargement_ms=${chrono.elapsedMilliseconds} octets=${octets.length}');
       final empreinte = crypto.sha256.convert(octets).toString();
       if (empreinte != paquet['sha256']) {
         throw ApiException(422, 'L’empreinte du paquet ne correspond pas.');
@@ -405,14 +407,17 @@ class _FicheState extends State<Fiche> with WidgetsBindingObserver {
                                 itemBuilder: (context, i) {
                                   final url = captures[i];
                                   return GestureDetector(
-                                    onTap: () => _ouvrirApercu(context, api, captures, i),
-                                    child: ImageApi(
-                                      api: api,
-                                      chemin: url,
-                                      width: tablette ? 274 : 186,
-                                      height: tablette ? 205 : 330,
-                                      rayon: 10,
-                                      repli: Container(color: Encre.fond),
+                                    onTap: () => _ouvrirApercu(context, api, a['id'] as String, captures, i),
+                                    child: Hero(
+                                      tag: 'capture-${a['id']}-$i',
+                                      child: ImageApi(
+                                        api: api,
+                                        chemin: url,
+                                        width: tablette ? 274 : 186,
+                                        height: tablette ? 205 : 330,
+                                        rayon: 10,
+                                        repli: Container(color: Encre.fond),
+                                      ),
                                     ),
                                   );
                                 },
@@ -709,49 +714,13 @@ class _FicheState extends State<Fiche> with WidgetsBindingObserver {
     ]);
   }
 
-  void _ouvrirApercu(BuildContext context, Api api, List<String> urls, int depart) {
+  void _ouvrirApercu(BuildContext context, Api api, String appId, List<String> urls, int depart) {
     showDialog<void>(
       context: context,
       barrierColor: Colors.black.withValues(alpha: .92),
-      builder: (c) {
-        final taille = MediaQuery.sizeOf(c);
-        return Dialog(
-          backgroundColor: Colors.transparent,
-          insetPadding: const EdgeInsets.all(12),
-          child: Stack(children: [
-            SizedBox(
-              height: taille.height - 80,
-              child: PageView.builder(
-                controller: PageController(initialPage: depart),
-                itemCount: urls.length,
-                itemBuilder: (_, i) => Center(
-                  child: InteractiveViewer(
-                    minScale: 1,
-                    maxScale: 4,
-                    child: ImageApi(
-                      api: api,
-                      chemin: urls[i],
-                      width: taille.width - 48,
-                      height: taille.height - 140,
-                      fit: BoxFit.contain,
-                      repli: Container(color: Encre.fond),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            Positioned(
-              top: 0,
-              right: 0,
-              child: IconButton(
-                tooltip: 'Fermer',
-                onPressed: () => Navigator.of(c).pop(),
-                icon: const Icon(Icons.close, color: Colors.white),
-              ),
-            ),
-          ]),
-        );
-      },
+      builder: (_) => _ApercuPleinEcran(
+        api: api, urls: urls, depart: depart, appId: appId,
+      ),
     );
   }
 
@@ -789,6 +758,113 @@ class _FicheState extends State<Fiche> with WidgetsBindingObserver {
       );
 }
 
+
+class _ApercuPleinEcran extends StatefulWidget {
+  const _ApercuPleinEcran({
+    required this.api, required this.urls, required this.depart, required this.appId,
+  });
+  final Api api;
+  final List<String> urls;
+  final int depart;
+  final String appId;
+
+  @override
+  State<_ApercuPleinEcran> createState() => _ApercuPleinEcranState();
+}
+
+class _ApercuPleinEcranState extends State<_ApercuPleinEcran> {
+  late final PageController _pages = PageController(initialPage: widget.depart);
+  late int _index = widget.depart;
+  double _glissement = 0;
+
+  @override
+  void dispose() {
+    _pages.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final taille = MediaQuery.sizeOf(context);
+    final opacite = (1 - _glissement / 420).clamp(.35, 1.0);
+    return Dialog(
+      backgroundColor: Colors.transparent,
+      insetPadding: EdgeInsets.zero,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onVerticalDragUpdate: (d) =>
+            setState(() => _glissement = (_glissement + d.delta.dy).clamp(0, 420)),
+        onVerticalDragEnd: (d) {
+          if (_glissement > 110 || (d.primaryVelocity ?? 0) > 700) {
+            Navigator.of(context).pop();
+          } else {
+            setState(() => _glissement = 0);
+          }
+        },
+        child: Transform.translate(
+          offset: Offset(0, _glissement),
+          child: Opacity(
+            opacity: opacite.toDouble(),
+            child: SizedBox(
+              width: taille.width,
+              height: taille.height,
+              child: Stack(children: [
+                PageView.builder(
+                  controller: _pages,
+                  itemCount: widget.urls.length,
+                  onPageChanged: (i) => setState(() => _index = i),
+                  itemBuilder: (_, i) => Center(
+                    child: InteractiveViewer(
+                      minScale: 1,
+                      maxScale: 4,
+                      child: Hero(
+                        tag: 'capture-${widget.appId}-$i',
+                        child: ImageApi(
+                          api: widget.api,
+                          chemin: widget.urls[i],
+                          width: taille.width - 16,
+                          height: taille.height - 120,
+                          fit: BoxFit.contain,
+                          repli: Container(color: Encre.fond),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                Positioned(
+                  top: 0,
+                  right: 0,
+                  child: SafeArea(
+                    child: IconButton(
+                      tooltip: 'Fermer',
+                      onPressed: () => Navigator.of(context).pop(),
+                      icon: const Icon(Icons.close, color: Colors.white),
+                    ),
+                  ),
+                ),
+                if (widget.urls.length > 1)
+                  Positioned(
+                    left: 0, right: 0, bottom: 18,
+                    child: Center(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                        decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: .55),
+                          borderRadius: BorderRadius.circular(99),
+                        ),
+                        child: Text('${_index + 1} / ${widget.urls.length}',
+                            style: const TextStyle(color: Colors.white, fontSize: 11.5)),
+                      ),
+                    ),
+                  ),
+              ]),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
 
 class _CarteSimilaire extends StatelessWidget {
   const _CarteSimilaire({required this.api, required this.app, required this.sombre});

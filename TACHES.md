@@ -15,6 +15,12 @@
 - [x] Respect de `prefers-reduced-motion` / `disableAnimations` : loader, carrousel et squelettes.
 - [x] Galerie avec pincement pour zoomer.
 
+## Animations — P1 livré
+- [x] Galerie plein écran : transition partagée, pincement, compteur, fermeture par glissement.
+- [x] Carrousel : pause au toucher, échelle et opacité au défilement, inertie.
+- [x] Toasts flottants, retours animés et micro-interactions des consoles (cartes, boutons, lignes, états vides avec logo).
+- [x] Journalisation locale des performances de démarrage et de téléchargement.
+
 ## À faire
 - [x] Fiche application : logo, nom et cœur à gauche, petit bouton Installer rond à droite ; aperçus puis vidéo puis description ; informations techniques tout en bas, petites et repliées avec Voir plus / Voir moins.
 - [x] Console développeur : enregistrer l'application et sa première version en une seule validation, puis gérer les versions suivantes.

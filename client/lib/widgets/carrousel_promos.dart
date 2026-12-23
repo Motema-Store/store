@@ -23,6 +23,7 @@ class _CarrouselPromosState extends State<CarrouselPromos> {
   late PageController _pages = PageController(viewportFraction: .94);
   Timer? _minuteur;
   int _index = 0;
+  bool _touche = false;
 
   @override
   void didChangeDependencies() {
@@ -40,7 +41,7 @@ class _CarrouselPromosState extends State<CarrouselPromos> {
     super.initState();
     if (widget.promotions.length > 1) {
       _minuteur = Timer.periodic(const Duration(milliseconds: 5600), (_) {
-        if (!mounted || !_pages.hasClients) return;
+        if (!mounted || !_pages.hasClients || _touche) return;
         if (MediaQuery.of(context).disableAnimations) return;
         final suivant = (_index + 1) % widget.promotions.length;
         _pages.animateToPage(suivant,
@@ -75,27 +76,45 @@ class _CarrouselPromosState extends State<CarrouselPromos> {
         final hauteur = large ? (c.maxWidth * fraction - 12) / 2 : 190.0;
         return SizedBox(
           height: hauteur,
-          child: PageView.builder(
-            controller: _pages,
-            padEnds: false,
-            itemCount: widget.promotions.length,
-            onPageChanged: (i) => setState(() => _index = i),
-            itemBuilder: (context, i) {
-              final p = widget.promotions[i];
-              final slug = p['slug'] as String?;
-              return Padding(
-                padding: const EdgeInsets.only(right: 12),
-                child: GestureDetector(
-                  onTap: slug == null
-                      ? null
-                      : () => Navigator.of(context).push(MaterialPageRoute(
-                          builder: (_) => Fiche(slug: slug))),
-                  child: large
-                      ? _Banniere(api: widget.api, p: p, hauteur: hauteur)
-                      : _CarteCompacte(api: widget.api, p: p, texte: texte),
-                ),
-              );
-            },
+          child: Listener(
+            onPointerDown: (_) => _touche = true,
+            onPointerUp: (_) => _touche = false,
+            onPointerCancel: (_) => _touche = false,
+            child: PageView.builder(
+              controller: _pages,
+              padEnds: false,
+              physics: const BouncingScrollPhysics(),
+              itemCount: widget.promotions.length,
+              onPageChanged: (i) => setState(() => _index = i),
+              itemBuilder: (context, i) {
+                final p = widget.promotions[i];
+                final slug = p['slug'] as String?;
+                final contenu = Padding(
+                  padding: const EdgeInsets.only(right: 12),
+                  child: GestureDetector(
+                    onTap: slug == null
+                        ? null
+                        : () => Navigator.of(context).push(MaterialPageRoute(
+                            builder: (_) => Fiche(slug: slug))),
+                    child: large
+                        ? _Banniere(api: widget.api, p: p, hauteur: hauteur)
+                        : _CarteCompacte(api: widget.api, p: p, texte: texte),
+                  ),
+                );
+                return AnimatedBuilder(
+                  animation: _pages,
+                  child: contenu,
+                  builder: (context, enfant) {
+                    final page = _pages.hasClients ? (_pages.page ?? i.toDouble()) : i.toDouble();
+                    final ecart = (page - i).abs().clamp(0.0, 1.0);
+                    return Transform.scale(
+                      scale: 1 - .03 * ecart,
+                      child: Opacity(opacity: (1 - .12 * ecart).clamp(.82, 1.0), child: enfant),
+                    );
+                  },
+                );
+              },
+            ),
           ),
         );
       }),

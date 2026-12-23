@@ -92,6 +92,17 @@ ThemeData _base({
       TargetPlatform.windows: TransitionDouce(),
       TargetPlatform.fuchsia: TransitionDouce(),
     }),
+    snackBarTheme: SnackBarThemeData(
+      behavior: SnackBarBehavior.floating,
+      backgroundColor: texte,
+      elevation: 6,
+      insetPadding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      contentTextStyle: TextStyle(
+        fontFamily: 'Archivo', fontSize: 12.5, color: papier, height: 1.3,
+      ),
+      actionTextColor: Encre.azur,
+    ),
     dividerColor: trait,
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
