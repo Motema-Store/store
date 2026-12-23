@@ -22,7 +22,22 @@ class _MotemaLoaderState extends State<MotemaLoader>
   late final AnimationController _controle = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 1800),
-  )..repeat();
+  );
+  bool _reduit = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final reduit = MediaQuery.of(context).disableAnimations;
+    if (reduit != _reduit) {
+      _reduit = reduit;
+      if (reduit) {
+        _controle.stop();
+      } else if (!_controle.isAnimating) {
+        _controle.repeat();
+      }
+    }
+  }
 
   @override
   void dispose() {

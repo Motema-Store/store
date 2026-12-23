@@ -7,11 +7,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../api.dart';
 import '../main.dart';
 import '../theme.dart';
-import '../widgets/coeur_chargement.dart';
 import '../widgets/image_api.dart';
 import '../widgets/bandeau_hors_ligne.dart';
 import '../reseau.dart';
 import 'fiche.dart';
+import '../widgets/squelette.dart';
 
 class Recherche extends StatefulWidget {
   const Recherche({super.key});
@@ -218,7 +218,7 @@ class _RechercheState extends State<Recherche> {
         ]),
       );
     }
-    if (_enCours) return const CoeurChargement(message: 'Recherche en cours…');
+    if (_enCours) return const SqueletteListe(lignes: 6);
     if (_resultats == null) {
       return ListView(
         padding: const EdgeInsets.fromLTRB(24, 12, 24, 24),
@@ -320,7 +320,7 @@ class _RechercheState extends State<Recherche> {
                     if ((a['editeur'] as Map?)?['verifie'] == true) ...[
                       const SizedBox(width: 4),
                       Icon(Icons.verified, size: 14,
-                          color: sombre ? const Color(0xFF93AEF5) : const Color(0xFF17368F)),
+                          color: sombre ? Encre.azur : Encre.bleu),
                     ],
                   ]),
                   const SizedBox(height: 3),

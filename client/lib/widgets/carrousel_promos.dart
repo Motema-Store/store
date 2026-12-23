@@ -41,6 +41,7 @@ class _CarrouselPromosState extends State<CarrouselPromos> {
     if (widget.promotions.length > 1) {
       _minuteur = Timer.periodic(const Duration(milliseconds: 5600), (_) {
         if (!mounted || !_pages.hasClients) return;
+        if (MediaQuery.of(context).disableAnimations) return;
         final suivant = (_index + 1) % widget.promotions.length;
         _pages.animateToPage(suivant,
             duration: const Duration(milliseconds: 440), curve: Curves.easeOutCubic);
@@ -204,7 +205,7 @@ class _CarteCompacte extends StatelessWidget {
                 const SizedBox(height: 8),
                 Text('Découvrir →',
                     style: corps(11, poids: FontWeight.w600,
-                        couleur: sombre ? const Color(0xFF93AEF5) : const Color(0xFF17368F))),
+                        couleur: sombre ? Encre.azur : Encre.bleu)),
               ],
             ),
           ),

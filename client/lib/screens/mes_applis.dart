@@ -7,9 +7,9 @@ import '../reseau.dart';
 import '../widgets/bandeau_hors_ligne.dart';
 import '../main.dart';
 import '../theme.dart';
-import '../widgets/coeur_chargement.dart';
 import '../widgets/image_api.dart';
 import 'fiche.dart';
+import '../widgets/squelette.dart';
 
 class MesApplis extends StatefulWidget {
   const MesApplis({super.key});
@@ -119,7 +119,7 @@ class _MesApplisState extends State<MesApplis> {
               ]),
             )
           : _store == null
-              ? const CoeurChargement(message: 'Lecture des applications…')
+              ? const SqueletteListe(lignes: 6)
               : RefreshIndicator(
                   onRefresh: _charger,
                   child: ListView(
@@ -234,7 +234,7 @@ class _MesApplisState extends State<MesApplis> {
               maj
                   ? 'Version ${inst.versionName} · ${app['versionNom']} disponible'
                   : 'Version ${inst.versionName}',
-              style: corps(11, couleur: maj ? const Color(0xFF17368F) : Encre.gris),
+              style: corps(11, couleur: maj ? Encre.bleu : Encre.gris),
             ),
           ]),
         ),

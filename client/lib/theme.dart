@@ -84,6 +84,14 @@ ThemeData _base({
         fontFamily: 'Archivo', fontSize: 15, fontWeight: FontWeight.w500, color: texte,
       ),
     ),
+    pageTransitionsTheme: const PageTransitionsTheme(builders: {
+      TargetPlatform.android: TransitionDouce(),
+      TargetPlatform.iOS: TransitionDouce(),
+      TargetPlatform.linux: TransitionDouce(),
+      TargetPlatform.macOS: TransitionDouce(),
+      TargetPlatform.windows: TransitionDouce(),
+      TargetPlatform.fuchsia: TransitionDouce(),
+    }),
     dividerColor: trait,
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
@@ -186,4 +194,33 @@ String poids(num? octets) {
   final o = (octets ?? 0).toDouble();
   if (o < 1024 * 1024) return '${(o / 1024).ceil()} Ko';
   return '${(o / (1024 * 1024)).toStringAsFixed(1).replaceAll('.0', '')} Mo';
+}
+
+
+/// Durées et courbes communes. Une intention, une durée.
+abstract class Mouvement {
+  static const instant = Duration(milliseconds: 80);
+  static const rapide = Duration(milliseconds: 140);
+  static const standard = Duration(milliseconds: 220);
+  static const lent = Duration(milliseconds: 320);
+  static const celebration = Duration(milliseconds: 420);
+  static const emphasized = Cubic(0.2, 0, 0, 1);
+}
+
+/// Transition douce : fondu et léger glissement de 12 px.
+class TransitionDouce extends PageTransitionsBuilder {
+  const TransitionDouce();
+  @override
+  Widget buildTransitions<T>(PageRoute<T> route, BuildContext context,
+      Animation<double> animation, Animation<double> secondaryAnimation, Widget child) {
+    if (MediaQuery.of(context).disableAnimations) return child;
+    final courbe = CurvedAnimation(parent: animation, curve: Curves.easeOutCubic);
+    return FadeTransition(
+      opacity: courbe,
+      child: SlideTransition(
+        position: Tween(begin: const Offset(0, .015), end: Offset.zero).animate(courbe),
+        child: child,
+      ),
+    );
+  }
 }

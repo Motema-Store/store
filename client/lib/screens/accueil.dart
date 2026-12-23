@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import '../api.dart';
 import '../main.dart';
 import '../theme.dart';
-import '../widgets/coeur_chargement.dart';
 import '../adaptive.dart';
 import '../widgets/marque.dart';
 import '../widgets/image_api.dart';
@@ -18,6 +17,7 @@ import 'fiche.dart';
 import 'profil.dart';
 import 'mes_applis.dart';
 import 'notifications.dart';
+import '../widgets/squelette.dart';
 
 class Accueil extends StatefulWidget {
   const Accueil({super.key});
@@ -213,7 +213,7 @@ class _AccueilState extends State<Accueil> {
               ),
               Text('Recherche',
                   style: corps(11, poids: FontWeight.w500,
-                      couleur: sombre ? const Color(0xFF93AEF5) : const Color(0xFF17368F))),
+                      couleur: sombre ? Encre.azur : Encre.bleu)),
               const SizedBox(width: 8),
             ]),
           ),
@@ -244,8 +244,8 @@ class _AccueilState extends State<Accueil> {
               )
             else if (_sections == null)
               const Padding(
-                padding: EdgeInsets.only(top: 60),
-                child: CoeurChargement(),
+                padding: EdgeInsets.only(top: 16),
+                child: SqueletteListe(lignes: 6, padding: EdgeInsets.symmetric(horizontal: 24)),
               )
             else ...[
               if (_recommandes.isNotEmpty) ...[
@@ -358,58 +358,74 @@ class _AccueilState extends State<Accueil> {
   }
 }
 
-class _Carte extends StatelessWidget {
+class _Carte extends StatefulWidget {
   const _Carte({required this.app, this.largeur = 124});
   final Map<String, dynamic> app;
   final double largeur;
 
   @override
+  State<_Carte> createState() => _CarteState();
+}
+
+class _CarteState extends State<_Carte> {
+  bool _presse = false;
+
+  @override
   Widget build(BuildContext context) {
     final sombre = Theme.of(context).brightness == Brightness.dark;
-    return GestureDetector(
-      onTap: () => Navigator.of(context).push(MaterialPageRoute(
-        builder: (_) => Fiche(slug: app['slug'] as String),
-      )),
-      child: SizedBox(
-        width: largeur,
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          LogoApp(
-            api: SessionScope.of(context).api,
-            nom: app['nom'] as String,
-            url: app['iconeUrl'] as String?,
-            taille: 72,
-            rayon: 16,
-          ),
-          const SizedBox(height: 8),
-          Row(mainAxisSize: MainAxisSize.min, children: [
-            Flexible(
-              child: Text(app['nom'] as String,
-                  maxLines: 1, overflow: TextOverflow.ellipsis,
-                  style: corps(12, poids: FontWeight.w500,
-                      couleur: sombre ? Encre.texteSombre : Encre.nuit)),
+    final app = widget.app;
+    return AnimatedScale(
+      scale: _presse ? .97 : 1,
+      duration: Mouvement.rapide,
+      curve: Curves.easeOutCubic,
+      child: GestureDetector(
+        onTapDown: (_) => setState(() => _presse = true),
+        onTapUp: (_) => setState(() => _presse = false),
+        onTapCancel: () => setState(() => _presse = false),
+        onTap: () => Navigator.of(context).push(MaterialPageRoute(
+          builder: (_) => Fiche(slug: app['slug'] as String),
+        )),
+        child: SizedBox(
+          width: widget.largeur,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            LogoApp(
+              api: SessionScope.of(context).api,
+              nom: app['nom'] as String,
+              url: app['iconeUrl'] as String?,
+              taille: 72,
+              rayon: 16,
             ),
-            if ((app['editeur'] as Map?)?['verifie'] == true) ...[
-              const SizedBox(width: 4),
-              Icon(Icons.verified, size: 13,
-                  color: sombre ? const Color(0xFF93AEF5) : const Color(0xFF17368F)),
-            ],
+            const SizedBox(height: 8),
+            Row(mainAxisSize: MainAxisSize.min, children: [
+              Flexible(
+                child: Text(app['nom'] as String,
+                    maxLines: 1, overflow: TextOverflow.ellipsis,
+                    style: corps(12, poids: FontWeight.w500,
+                        couleur: sombre ? Encre.texteSombre : Encre.nuit)),
+              ),
+              if ((app['editeur'] as Map?)?['verifie'] == true) ...[
+                const SizedBox(width: 4),
+                Icon(Icons.verified, size: 13,
+                    color: sombre ? Encre.azur : Encre.bleu),
+              ],
+            ]),
+            Row(children: [
+              if (((app['note'] as num?) ?? 0) > 0) ...[
+                const Icon(Icons.favorite, size: 11, color: Color(0xFFB83A3A)),
+                const SizedBox(width: 3),
+                Text((app['note'] as num).toStringAsFixed(1).replaceAll('.', ','),
+                    style: corps(10.5, poids: FontWeight.w600, couleur: Encre.gris)),
+                const SizedBox(width: 8),
+              ],
+              Flexible(
+                child: Text(
+                    (app['categorie'] as Map?)?['libelle'] as String? ?? '',
+                    maxLines: 1, overflow: TextOverflow.ellipsis,
+                    style: corps(10.5, couleur: Encre.gris)),
+              ),
+            ]),
           ]),
-          Row(children: [
-            if (((app['note'] as num?) ?? 0) > 0) ...[
-              const Icon(Icons.favorite, size: 11, color: Color(0xFFB83A3A)),
-              const SizedBox(width: 3),
-              Text((app['note'] as num).toStringAsFixed(1).replaceAll('.', ','),
-                  style: corps(10.5, poids: FontWeight.w600, couleur: Encre.gris)),
-              const SizedBox(width: 8),
-            ],
-            Flexible(
-              child: Text(
-                  (app['categorie'] as Map?)?['libelle'] as String? ?? '',
-                  maxLines: 1, overflow: TextOverflow.ellipsis,
-                  style: corps(10.5, couleur: Encre.gris)),
-            ),
-          ]),
-        ]),
+        ),
       ),
     );
   }

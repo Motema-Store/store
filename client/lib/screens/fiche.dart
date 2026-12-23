@@ -1,13 +1,12 @@
-import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart' as crypto;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import '../api.dart';
 import '../main.dart';
 import '../theme.dart';
-import '../widgets/coeur_chargement.dart';
 import '../widgets/image_api.dart';
 import '../widgets/avis_app.dart';
 import '../widgets/icone_ecran.dart';
@@ -17,6 +16,7 @@ import '../cache_local.dart';
 import '../reseau.dart';
 import '../installation.dart';
 import 'connexion.dart';
+import '../widgets/squelette.dart';
 
 class Fiche extends StatefulWidget {
   const Fiche({super.key, required this.slug});
@@ -354,7 +354,7 @@ class _FicheState extends State<Fiche> with WidgetsBindingObserver {
           ? Center(child: Padding(padding: const EdgeInsets.all(24),
               child: Text(_erreur!, style: corps(13, couleur: Encre.echec))))
           : a == null
-              ? const CoeurChargement()
+              ? const SqueletteFiche()
               : LayoutBuilder(builder: (context, contraintes) {
                   final large = contraintes.maxWidth >= 840;
                   final tablette = large && ((a['capturesTablette'] as List?)?.isNotEmpty ?? false);
@@ -580,7 +580,15 @@ class _FicheState extends State<Fiche> with WidgetsBindingObserver {
           padding: EdgeInsets.zero,
           iconSize: 20,
           color: _favori ? const Color(0xFFB83A3A) : texte,
-          icon: Icon(_favori ? Icons.favorite : Icons.favorite_border),
+          icon: TweenAnimationBuilder<double>(
+            key: ValueKey(_favori),
+            tween: Tween(begin: .78, end: 1),
+            duration: Mouvement.celebration,
+            curve: Curves.easeOutBack,
+            builder: (_, echelle, enfant) =>
+                Transform.scale(scale: echelle, child: enfant),
+            child: Icon(_favori ? Icons.favorite : Icons.favorite_border),
+          ),
           onPressed: !Reseau.enLigne.value
               ? null
               : () {
@@ -589,6 +597,7 @@ class _FicheState extends State<Fiche> with WidgetsBindingObserver {
                         MaterialPageRoute(builder: (_) => const Connexion()));
                     return;
                   }
+                  HapticFeedback.lightImpact();
                   _basculerFavori();
                 },
         ),
@@ -624,24 +633,31 @@ class _FicheState extends State<Fiche> with WidgetsBindingObserver {
           child: InkWell(
             onTap: actif ? _proposerInstallation : null,
             child: Center(
-              child: _telechargement
-                  ? SizedBox(
-                      width: 34,
-                      height: 34,
-                      child: Stack(alignment: Alignment.center, children: [
-                        CircularProgressIndicator(
-                          value: _total == 0 ? null : _recus / _total,
-                          strokeWidth: 3,
-                          backgroundColor: Colors.white.withValues(alpha: .25),
-                          color: Colors.white,
-                        ),
-                        Text('$_pourcent',
-                            style: corps(9, poids: FontWeight.w600, couleur: Colors.white)),
-                      ]),
-                    )
-                  : Icon(icone,
-                      size: 22,
-                      color: actif || _installee ? Colors.white : Encre.gris),
+              child: AnimatedSwitcher(
+                duration: Mouvement.standard,
+                switchInCurve: Curves.easeOutBack,
+                switchOutCurve: Curves.easeIn,
+                child: _telechargement
+                    ? SizedBox(
+                        key: const ValueKey('progression'),
+                        width: 34,
+                        height: 34,
+                        child: Stack(alignment: Alignment.center, children: [
+                          CircularProgressIndicator(
+                            value: _total == 0 ? null : _recus / _total,
+                            strokeWidth: 3,
+                            backgroundColor: Colors.white.withValues(alpha: .25),
+                            color: Colors.white,
+                          ),
+                          Text('$_pourcent',
+                              style: corps(9, poids: FontWeight.w600, couleur: Colors.white)),
+                        ]),
+                      )
+                    : Icon(icone,
+                        key: ValueKey(_installee ? 'installee' : 'installer'),
+                        size: 22,
+                        color: actif || _installee ? Colors.white : Encre.gris),
+              ),
             ),
           ),
         ),
@@ -709,13 +725,17 @@ class _FicheState extends State<Fiche> with WidgetsBindingObserver {
                 controller: PageController(initialPage: depart),
                 itemCount: urls.length,
                 itemBuilder: (_, i) => Center(
-                  child: ImageApi(
-                    api: api,
-                    chemin: urls[i],
-                    width: taille.width - 48,
-                    height: taille.height - 140,
-                    fit: BoxFit.contain,
-                    repli: Container(color: Encre.fond),
+                  child: InteractiveViewer(
+                    minScale: 1,
+                    maxScale: 4,
+                    child: ImageApi(
+                      api: api,
+                      chemin: urls[i],
+                      width: taille.width - 48,
+                      height: taille.height - 140,
+                      fit: BoxFit.contain,
+                      repli: Container(color: Encre.fond),
+                    ),
                   ),
                 ),
               ),
@@ -804,7 +824,7 @@ class _CarteSimilaire extends StatelessWidget {
             if ((app['editeur'] as Map?)?['verifie'] == true) ...[
               const SizedBox(width: 4),
               Icon(Icons.verified, size: 13,
-                  color: sombre ? const Color(0xFF93AEF5) : const Color(0xFF17368F)),
+                  color: sombre ? Encre.azur : Encre.bleu),
             ],
           ]),
           Row(children: [

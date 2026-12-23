@@ -12,4 +12,4 @@
   78% {transform:rotate(14.4deg);animation-timing-function:cubic-bezier(0.12,0,0.39,0)}
   100%{transform:rotate(0deg)}
 }
-@media (prefers-reduced-motion:reduce){.motema-loader{--motema-duration:3.6s}}
+@media (prefers-reduced-motion:reduce){.motema-loader .motema-heart-swing{animation:none}}

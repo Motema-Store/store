@@ -52,7 +52,7 @@ class IconeEcran extends StatelessWidget {
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         Icon(_icone,
             size: compact ? 12 : 15,
-            color: sombre ? const Color(0xFF93AEF5) : Encre.nuit),
+            color: sombre ? Encre.azur : Encre.nuit),
         if (avecTexte) ...[
           const SizedBox(width: 5),
           Text(_libelle,

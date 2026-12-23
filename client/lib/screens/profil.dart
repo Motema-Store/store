@@ -87,7 +87,7 @@ class _ProfilState extends State<Profil> {
               Icons.notifications_rounded, const Color(0xFFD08A2E),
               () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const Notifications()))),
           _reglage(context, 'Mes applications', 'Téléchargements et mises à jour',
-              Icons.download_rounded, const Color(0xFF17368F),
+              Icons.download_rounded, Encre.bleu,
               () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MesApplis()))),
           _reglage(context, 'Secteur et préférences', 'Personnalisation de l’accueil',
               Icons.tune_rounded, const Color(0xFF116B52),

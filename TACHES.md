@@ -8,6 +8,13 @@
 - [x] Confirmation d'installation dans l'application, compteur sur la fiche, toast de fin avec action Ouvrir.
 - [x] Empreintes des artefacts recalculées et APK de démonstration installables.
 
+## Animations — P0 livré
+- [x] Tokens de mouvement et transitions de pages douces.
+- [x] Skeletons sur Accueil, Recherche, Fiche, Favoris, Mes applications, Notifications et Jeux.
+- [x] Cœur favori animé, bouton Installer avec transition progression → coche, cartes avec appui.
+- [x] Respect de `prefers-reduced-motion` / `disableAnimations` : loader, carrousel et squelettes.
+- [x] Galerie avec pincement pour zoomer.
+
 ## À faire
 - [x] Fiche application : logo, nom et cœur à gauche, petit bouton Installer rond à droite ; aperçus puis vidéo puis description ; informations techniques tout en bas, petites et repliées avec Voir plus / Voir moins.
 - [x] Console développeur : enregistrer l'application et sa première version en une seule validation, puis gérer les versions suivantes.

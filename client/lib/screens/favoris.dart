@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 import '../api.dart';
 import '../main.dart';
 import '../theme.dart';
-import '../widgets/coeur_chargement.dart';
 import '../widgets/marque.dart';
 import 'fiche.dart';
+import '../widgets/squelette.dart';
 
 class Favoris extends StatefulWidget {
   const Favoris({super.key});
@@ -58,7 +58,7 @@ class _FavorisState extends State<Favoris> {
       body: _erreur != null
           ? Center(child: Text(_erreur!, style: corps(12.5, couleur: Encre.echec)))
           : _liste == null
-              ? const CoeurChargement()
+              ? const SqueletteListe(lignes: 6)
               : _liste!.isEmpty
                   ? Center(
                       child: Padding(

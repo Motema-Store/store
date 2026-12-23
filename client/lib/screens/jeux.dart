@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../main.dart';
 import '../theme.dart';
-import '../widgets/coeur_chargement.dart';
 import '../widgets/image_api.dart';
 import 'fiche.dart';
+import '../widgets/squelette.dart';
 
 class Jeux extends StatefulWidget {
   const Jeux({super.key});
@@ -48,7 +48,7 @@ class _JeuxState extends State<Jeux> {
               ]),
             )
           : _jeux == null
-              ? const CoeurChargement(message: 'Chargement des jeux…')
+              ? const SqueletteListe(lignes: 6)
               : RefreshIndicator(
                   onRefresh: _charger,
                   child: LayoutBuilder(builder: (context, c) {
@@ -143,7 +143,7 @@ class _CarteJeu extends StatelessWidget {
                 ),
                 if ((app['editeur'] as Map?)?['verifie'] == true)
                   Icon(Icons.verified, size: 14,
-                      color: sombre ? const Color(0xFF93AEF5) : const Color(0xFF17368F)),
+                      color: sombre ? Encre.azur : Encre.bleu),
               ]),
               const SizedBox(height: 4),
               Row(children: [
