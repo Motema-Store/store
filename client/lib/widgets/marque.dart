@@ -13,15 +13,12 @@ class Marque extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (nom == 'motema') {
-      return ClipRRect(
-        borderRadius: BorderRadius.circular(rayon),
-        child: Image.asset(
-          'assets/logo-motema.png',
-          width: taille,
-          height: taille,
-          fit: BoxFit.cover,
-          semanticLabel: 'Motema Store',
-        ),
+      return Image.asset(
+        'assets/logo-motema.png',
+        width: taille,
+        height: taille,
+        fit: BoxFit.cover,
+        semanticLabel: 'Motema Store',
       );
     }
     final sombre = Theme.of(context).brightness == Brightness.dark;

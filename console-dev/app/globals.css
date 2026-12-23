@@ -471,4 +471,4 @@ textarea { resize: vertical; line-height: 1.55; min-height: 96px; }
 .panel-head b svg { width: 15px; height: 15px; color: var(--muted); }
 .foot-actions button { display: inline-flex; align-items: center; gap: 5px; }
 
-.brand img.glyph { object-fit: cover; background: transparent; }
+.brand img.glyph { object-fit: cover; background: transparent; border-radius: 0; }

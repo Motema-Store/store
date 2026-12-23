@@ -9,7 +9,7 @@
 - [x] Empreintes des artefacts recalculées et APK de démonstration installables.
 
 ## À faire
-- [ ] Fiche application : logo, nom et cœur à gauche, petit bouton Installer rond à droite ; aperçus puis vidéo puis description ; informations techniques tout en bas, petites et repliées avec Voir plus / Voir moins.
+- [x] Fiche application : logo, nom et cœur à gauche, petit bouton Installer rond à droite ; aperçus puis vidéo puis description ; informations techniques tout en bas, petites et repliées avec Voir plus / Voir moins.
 - [ ] Console développeur : enregistrer l'application et sa première version en une seule validation, puis gérer les versions suivantes.
 - [ ] Consoles développeur et administrateur : réduire les espaces, marges et interlignes, compacter les écrans.
 - [ ] Écran de connexion : capitaliser l'espace.

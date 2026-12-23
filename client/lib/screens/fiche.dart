@@ -31,6 +31,7 @@ class _FicheState extends State<Fiche> with WidgetsBindingObserver {
   List<Map<String, dynamic>> _versions = [];
   String? _erreur;
   bool _favori = false;
+  bool _infosOuvertes = false;
   bool _telechargement = false;
   int _recus = 0;
   int _total = 0;
@@ -348,25 +349,7 @@ class _FicheState extends State<Fiche> with WidgetsBindingObserver {
     final api = SessionScope.of(context).api;
 
     return Scaffold(
-      appBar: AppBar(
-        actions: [
-          if (a != null)
-            IconButton(
-              tooltip: _favori ? 'Retirer des favoris' : 'Ajouter aux favoris',
-              icon: Icon(_favori ? Icons.favorite : Icons.favorite_border, size: 20),
-              onPressed: !Reseau.enLigne.value
-                  ? null
-                  : () {
-                if (!SessionScope.of(context).connecte) {
-                  Navigator.of(context).push(
-                      MaterialPageRoute(builder: (_) => const Connexion()));
-                  return;
-                }
-                _basculerFavori();
-              },
-            ),
-        ],
-      ),
+      appBar: AppBar(),
       body: _erreur != null
           ? Center(child: Padding(padding: const EdgeInsets.all(24),
               child: Text(_erreur!, style: corps(13, couleur: Encre.echec))))
@@ -381,267 +364,152 @@ class _FicheState extends State<Fiche> with WidgetsBindingObserver {
                       ? (a['videoUrlTablette'] as String? ?? a['videoUrl'] as String?)
                       : a['videoUrl'] as String?;
 
-                  final gauche = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Row(children: [
-                      LogoApp(
-                        api: api,
-                        nom: a['nom'] as String,
-                        url: a['iconeUrl'] as String?,
-                        taille: 76,
-                        rayon: 18,
-                      ),
-                      const SizedBox(width: 16),
-                      Expanded(
-                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Text(a['nom'] as String, style: titre(25, couleur: texte)),
-                          const SizedBox(height: 4),
-                          Row(children: [
-                            Flexible(
-                              child: Text(
-                                '${(a['editeur'] as Map?)?['nomPublic'] ?? ''}',
-                                style: corps(11.5, couleur: sombre ? const Color(0xFF93AEF5) : const Color(0xFF17368F)),
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                            if ((a['editeur'] as Map?)?['verifie'] == true)
-                              Padding(
-                                padding: const EdgeInsets.only(left: 6),
-                                child: Tooltip(
-                                  message: 'Éditeur vérifié',
-                                  child: Icon(Icons.verified, size: 16,
-                                      color: sombre ? const Color(0xFF93AEF5) : const Color(0xFF17368F)),
-                                ),
-                              ),
-                          ]),
-                          const SizedBox(height: 6),
-                          CoeursNote(
-                            note: (a['note'] as num?)?.toDouble() ?? 0,
-                            nombre: (a['nombreAvis'] as num?)?.toInt() ?? 0,
-                            taille: 13,
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            '${a['versionNom']} · ${poids(a['tailleOctets'] as num?)} · '
-                            '${a['installations']} installations',
-                            style: corps(11, couleur: Encre.gris),
-                          ),
-                        ]),
-                      ),
-                    ]),
-                    const SizedBox(height: 24),
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 420),
-                        child: SizedBox(
-                          width: double.infinity,
-                          child: FilledButton.icon(
-                            onPressed: _versions.isEmpty || !Reseau.enLigne.value || _telechargement || _installee
-                                ? null
-                                : _proposerInstallation,
-                            style: FilledButton.styleFrom(
-                              backgroundColor: texte,
-                              padding: const EdgeInsets.symmetric(vertical: 16),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                            ),
-                            icon: Icon(
-                              _installee
-                                  ? Icons.check_circle_rounded
-                                  : _telechargement
-                                      ? Icons.hourglass_top_rounded
-                                      : Icons.download_rounded,
-                              size: 18,
-                              color: sombre ? Encre.nuit : Colors.white,
-                            ),
-                            label: Text(
-                              _installee
-                                  ? 'Installée'
-                                  : _telechargement
-                                      ? 'Téléchargement $_pourcent %'
-                                      : 'Installer',
-                              style: corps(13.5, poids: FontWeight.w500,
-                                  couleur: sombre ? Encre.nuit : Colors.white),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                    if (_telechargement) ...[
-                      const SizedBox(height: 10),
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(4),
-                        child: LinearProgressIndicator(
-                          value: _total == 0 ? null : _recus / _total,
-                          minHeight: 4,
-                          backgroundColor: Encre.trait,
-                          color: texte,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        _total == 0
-                            ? '$_recus octets reçus'
-                            : '${(_recus / 1048576).toStringAsFixed(1)} sur ${(_total / 1048576).toStringAsFixed(1)} Mo · $_pourcent %',
-                        style: corps(10.5, couleur: Encre.gris),
-                      ),
-                    ],
-                    const SizedBox(height: 24),
-                    const Divider(),
-                    _ligne('Version', a['versionNom'] as String? ?? '—'),
-                    _ligne('Android minimum', 'API ${a['versionMinAndroid'] ?? '—'}'),
-                    _ligne('RAM minimale', '${a['ramMinMo'] ?? '—'} Mo'),
-                    _ligneWidget(
-                      'Type d’écran',
-                      IconeEcran(type: a['typeEcran'] as String?, sombre: sombre),
-                    ),
-                    _ligne('Permissions', _permissions(a)),
-                    _ligne('Éditeur', (a['editeur'] as Map?)?['nomPublic'] ?? '—'),
-                    _ligne('Catégorie', (a['categorie'] as Map?)?['libelle'] ?? '—'),
-                    if ((a['secteurs'] as List?)?.isNotEmpty == true)
-                      _ligne('Secteurs',
-                          (a['secteurs'] as List).map((s) => (s as Map)['libelle']).join(', ')),
-                    _ligne('Taille', poids(a['tailleOctets'] as num?)),
-                    _ligne('Langues', 'Français'),
-                    _ligne('Mise à jour', _date(a['misAJourLe'] as String?)),
-                  ]);
-
-                  final droite = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('Description', style: titre(20, couleur: texte)),
-                    const SizedBox(height: 8),
-                    ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 680),
-                      child: Text(a['descriptionLongue'] as String? ?? '',
-                          style: corps(14, couleur: Encre.encre2, h: 1.6)),
-                    ),
-                    if ((a['tags'] as List?)?.isNotEmpty == true) ...[
-                      const SizedBox(height: 14),
-                      Wrap(spacing: 6, runSpacing: 6, children: [
-                        for (final t in (a['tags'] as List).take(8))
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                            decoration: BoxDecoration(
-                              color: sombre ? Encre.papierSombre : Encre.fond,
-                              border: Border.all(color: Encre.trait),
-                              borderRadius: BorderRadius.circular(999),
-                            ),
-                            child: Text('#$t', style: corps(10.5, couleur: Encre.gris)),
-                          ),
-                      ]),
-                    ],
-                    if (urlVideo != null) ...[
-                      const SizedBox(height: 24),
-                      if (Reseau.enLigne.value)
-                        ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 680),
-                          child: VideoInline(url: urlVideo),
-                        )
-                      else
-                        Container(
-                          padding: const EdgeInsets.all(14),
-                          decoration: BoxDecoration(
-                            color: sombre ? Encre.papierSombre : Encre.fond,
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Row(children: [
-                            const Icon(Icons.cloud_off_rounded, size: 18),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text('Vidéo de présentation disponible en ligne.',
-                                  style: corps(12, couleur: Encre.gris)),
-                            ),
-                          ]),
-                        ),
-                    ],
-                    if (captures.isNotEmpty) ...[
-                      const SizedBox(height: 28),
-                      Text('Aperçus', style: titre(20, couleur: texte)),
-                      const SizedBox(height: 12),
-                      SizedBox(
-                        height: tablette ? 225 : 356,
-                        child: ListView.separated(
-                          scrollDirection: Axis.horizontal,
-                          itemCount: captures.length,
-                          separatorBuilder: (_, __) => const SizedBox(width: 12),
-                          itemBuilder: (context, i) {
-                            final url = captures[i];
-                            return GestureDetector(
-                              onTap: () => _ouvrirApercu(context, api, captures, i),
-                              child: ImageApi(
-                                api: api,
-                                chemin: url,
-                                width: tablette ? 300 : 200,
-                                height: tablette ? 225 : 356,
-                                rayon: 12,
-                                repli: Container(color: Encre.fond),
-                              ),
-                            );
-                          },
-                        ),
-                      ),
-                    ],
-                    const SizedBox(height: 32),
-                    Text('Versions', style: titre(20, couleur: texte)),
-                    const SizedBox(height: 8),
-                    if (_versions.isEmpty)
-                      Text('Aucune version publiée.', style: corps(12, couleur: Encre.gris))
-                    else
-                      ..._versions.map((v) => Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 8),
-                            child: Row(children: [
-                              Expanded(
-                                child: Text(v['versionNom'] as String? ?? '—',
-                                    style: corps(14, poids: FontWeight.w500, couleur: texte)),
-                              ),
-                              Text(
-                                poids(v['tailleOctets'] as num?),
-                                style: corps(12, couleur: Encre.gris),
-                              ),
-                            ]),
-                          )),                  ]);
-
                   return Align(
                     alignment: Alignment.topCenter,
                     child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 1100),
+                      constraints: const BoxConstraints(maxWidth: 920),
                       child: SingleChildScrollView(
-                        padding: const EdgeInsets.fromLTRB(24, 4, 24, 32),
+                        padding: EdgeInsets.fromLTRB(large ? 28 : 16, 0, large ? 28 : 16, 28),
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                           BandeauHorsLigne(onRetry: () => api.verifierConnexion()),
+                          _entete(a, api, sombre, texte),
+                          if (_telechargement) ...[
+                            const SizedBox(height: 8),
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(3),
+                              child: LinearProgressIndicator(
+                                value: _total == 0 ? null : _recus / _total,
+                                minHeight: 3,
+                                backgroundColor: Encre.trait,
+                                color: Encre.bleu,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              _total == 0
+                                  ? '$_recus octets reçus'
+                                  : '${(_recus / 1048576).toStringAsFixed(1)} sur ${(_total / 1048576).toStringAsFixed(1)} Mo · $_pourcent %',
+                              style: corps(10, couleur: Encre.gris),
+                            ),
+                          ],
+                          if (captures.isNotEmpty) ...[
+                            const SizedBox(height: 18),
+                            _titreSection('Aperçus', texte),
+                            const SizedBox(height: 8),
+                            SizedBox(
+                              height: tablette ? 205 : 330,
+                              child: ListView.separated(
+                                scrollDirection: Axis.horizontal,
+                                itemCount: captures.length,
+                                separatorBuilder: (_, __) => const SizedBox(width: 10),
+                                itemBuilder: (context, i) {
+                                  final url = captures[i];
+                                  return GestureDetector(
+                                    onTap: () => _ouvrirApercu(context, api, captures, i),
+                                    child: ImageApi(
+                                      api: api,
+                                      chemin: url,
+                                      width: tablette ? 274 : 186,
+                                      height: tablette ? 205 : 330,
+                                      rayon: 10,
+                                      repli: Container(color: Encre.fond),
+                                    ),
+                                  );
+                                },
+                              ),
+                            ),
+                          ],
+                          if (urlVideo != null) ...[
+                            const SizedBox(height: 18),
+                            if (Reseau.enLigne.value)
+                              ConstrainedBox(
+                                constraints: const BoxConstraints(maxWidth: 640),
+                                child: VideoInline(url: urlVideo),
+                              )
+                            else
+                              Container(
+                                padding: const EdgeInsets.all(12),
+                                decoration: BoxDecoration(
+                                  color: sombre ? Encre.papierSombre : Encre.fond,
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                child: Row(children: [
+                                  const Icon(Icons.cloud_off_rounded, size: 16),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text('Vidéo de présentation disponible en ligne.',
+                                        style: corps(11.5, couleur: Encre.gris)),
+                                  ),
+                                ]),
+                              ),
+                          ],
+                          const SizedBox(height: 20),
+                          _titreSection('Description', texte),
+                          const SizedBox(height: 6),
+                          ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 760),
+                            child: Text(a['descriptionLongue'] as String? ?? '',
+                                style: corps(13.5, couleur: Encre.encre2, h: 1.5)),
+                          ),
+                          if ((a['tags'] as List?)?.isNotEmpty == true) ...[
+                            const SizedBox(height: 10),
+                            Wrap(spacing: 5, runSpacing: 5, children: [
+                              for (final t in (a['tags'] as List).take(8))
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                  decoration: BoxDecoration(
+                                    color: sombre ? Encre.papierSombre : Encre.fond,
+                                    border: Border.all(color: Encre.trait),
+                                    borderRadius: BorderRadius.circular(999),
+                                  ),
+                                  child: Text('#$t', style: corps(10, couleur: Encre.gris)),
+                                ),
+                            ]),
+                          ],
+                          const SizedBox(height: 20),
+                          _titreSection('Versions', texte),
                           const SizedBox(height: 4),
-                          if (large)
-                            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                              Expanded(flex: 4, child: gauche),
-                              const SizedBox(width: 40),
-                              Expanded(flex: 6, child: droite),
-                            ])
+                          if (_versions.isEmpty)
+                            Text('Aucune version publiée.', style: corps(11.5, couleur: Encre.gris))
                           else
-                            Column(crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [gauche, const SizedBox(height: 28), droite]),
-                          const SizedBox(height: 40),
+                            ..._versions.map((v) => Padding(
+                                  padding: const EdgeInsets.symmetric(vertical: 4),
+                                  child: Row(children: [
+                                    Expanded(
+                                      child: Text(v['versionNom'] as String? ?? '—',
+                                          style: corps(12.5, poids: FontWeight.w500, couleur: texte)),
+                                    ),
+                                    Text(poids(v['tailleOctets'] as num?),
+                                        style: corps(10.5, couleur: Encre.gris)),
+                                  ]),
+                                )),
+                          const SizedBox(height: 14),
+                          _infosTechniques(a, sombre, texte),
+                          const SizedBox(height: 24),
                           Center(
                             child: ConstrainedBox(
-                              constraints: const BoxConstraints(maxWidth: 900),
+                              constraints: const BoxConstraints(maxWidth: 760),
                               child: AvisApp(
-                              api: api,
-                              appId: a['id'] as String,
-                              connecte: SessionScope.of(context).connecte,
+                                api: api,
+                                appId: a['id'] as String,
+                                connecte: SessionScope.of(context).connecte,
                                 onConnexion: () => Navigator.of(context).push(
                                     MaterialPageRoute(builder: (_) => const Connexion())),
                               ),
                             ),
                           ),
-                          if ((a['similaires'] as List?)?.isNotEmpty == true) ...[
-                            const SizedBox(height: 40),
+                          if ((a['similaires'] as List?)?.isNotEmpty == true) ... [
+                            const SizedBox(height: 28),
                             const Divider(),
-                            const SizedBox(height: 20),
-                            Text('Applications similaires', style: titre(20, couleur: texte)),
-                            const SizedBox(height: 12),
+                            const SizedBox(height: 16),
+                            _titreSection('Applications similaires', texte),
+                            const SizedBox(height: 10),
                             SizedBox(
-                              height: 130,
+                              height: 126,
                               child: ListView.separated(
                                 scrollDirection: Axis.horizontal,
                                 itemCount: (a['similaires'] as List).length,
-                                separatorBuilder: (_, __) => const SizedBox(width: 12),
+                                separatorBuilder: (_, __) => const SizedBox(width: 10),
                                 itemBuilder: (context, i) {
                                   final sim = (a['similaires'] as List)[i] as Map<String, dynamic>;
                                   return _CarteSimilaire(api: api, app: sim, sombre: sombre);
@@ -656,6 +524,174 @@ class _FicheState extends State<Fiche> with WidgetsBindingObserver {
                 }));
   }
 
+  Widget _entete(Map<String, dynamic> a, Api api, bool sombre, Color texte) {
+    return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      LogoApp(
+        api: api,
+        nom: a['nom'] as String,
+        url: a['iconeUrl'] as String?,
+        taille: 64,
+        rayon: 14,
+      ),
+      const SizedBox(width: 12),
+      Expanded(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(a['nom'] as String, style: titre(22, couleur: texte)),
+          const SizedBox(height: 2),
+          Row(children: [
+            Flexible(
+              child: Text(
+                '${(a['editeur'] as Map?)?['nomPublic'] ?? ''}',
+                style: corps(11, couleur: Encre.bleu),
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            if ((a['editeur'] as Map?)?['verifie'] == true)
+              const Padding(
+                padding: EdgeInsets.only(left: 5),
+                child: Icon(Icons.verified, size: 14, color: Encre.bleu),
+              ),
+          ]),
+          const SizedBox(height: 4),
+          Row(children: [
+            CoeursNote(
+              note: (a['note'] as num?)?.toDouble() ?? 0,
+              nombre: (a['nombreAvis'] as num?)?.toInt() ?? 0,
+              taille: 12,
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                '${a['versionNom']} · ${poids(a['tailleOctets'] as num?)} · ${a['installations']} installations',
+                style: corps(10.5, couleur: Encre.gris),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ]),
+        ]),
+      ),
+      const SizedBox(width: 6),
+      Column(mainAxisSize: MainAxisSize.min, children: [
+        IconButton(
+          tooltip: _favori ? 'Retirer des favoris' : 'Ajouter aux favoris',
+          visualDensity: VisualDensity.compact,
+          constraints: const BoxConstraints(minWidth: 38, minHeight: 38),
+          padding: EdgeInsets.zero,
+          iconSize: 20,
+          color: _favori ? const Color(0xFFB83A3A) : texte,
+          icon: Icon(_favori ? Icons.favorite : Icons.favorite_border),
+          onPressed: !Reseau.enLigne.value
+              ? null
+              : () {
+                  if (!SessionScope.of(context).connecte) {
+                    Navigator.of(context).push(
+                        MaterialPageRoute(builder: (_) => const Connexion()));
+                    return;
+                  }
+                  _basculerFavori();
+                },
+        ),
+        const SizedBox(height: 4),
+        _boutonInstaller(),
+      ]),
+    ]);
+  }
+
+  Widget _boutonInstaller() {
+    final actif = _versions.isNotEmpty && Reseau.enLigne.value && !_telechargement && !_installee;
+    final fond = _installee
+        ? Encre.ok
+        : _telechargement
+            ? Encre.bleu
+            : actif
+                ? Encre.bleu
+                : Encre.trait;
+    final icone = _installee ? Icons.check_rounded : Icons.download_rounded;
+    return Tooltip(
+      message: _installee
+          ? 'Installée'
+          : _telechargement
+              ? 'Téléchargement $_pourcent %'
+              : 'Installer',
+      child: SizedBox(
+        width: 48,
+        height: 48,
+        child: Material(
+          color: fond,
+          shape: const CircleBorder(),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: actif ? _proposerInstallation : null,
+            child: Center(
+              child: _telechargement
+                  ? SizedBox(
+                      width: 34,
+                      height: 34,
+                      child: Stack(alignment: Alignment.center, children: [
+                        CircularProgressIndicator(
+                          value: _total == 0 ? null : _recus / _total,
+                          strokeWidth: 3,
+                          backgroundColor: Colors.white.withValues(alpha: .25),
+                          color: Colors.white,
+                        ),
+                        Text('$_pourcent',
+                            style: corps(9, poids: FontWeight.w600, couleur: Colors.white)),
+                      ]),
+                    )
+                  : Icon(icone,
+                      size: 22,
+                      color: actif || _installee ? Colors.white : Encre.gris),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _titreSection(String texte, Color couleur) =>
+      Text(texte, style: titre(14.5, poids: FontWeight.w600, couleur: couleur));
+
+  Widget _infosTechniques(Map<String, dynamic> a, bool sombre, Color texte) {
+    final lignes = <Widget>[
+      _ligne('Version', a['versionNom'] as String? ?? '—'),
+      _ligne('Android minimum', 'API ${a['versionMinAndroid'] ?? '—'}'),
+      _ligne('RAM minimale', '${a['ramMinMo'] ?? '—'} Mo'),
+      _ligneWidget(
+        'Type d’écran',
+        IconeEcran(type: a['typeEcran'] as String?, sombre: sombre),
+      ),
+      _ligne('Permissions', _permissions(a)),
+      _ligne('Éditeur', (a['editeur'] as Map?)?['nomPublic'] ?? '—'),
+      _ligne('Catégorie', (a['categorie'] as Map?)?['libelle'] ?? '—'),
+      if ((a['secteurs'] as List?)?.isNotEmpty == true)
+        _ligne('Secteurs',
+            (a['secteurs'] as List).map((s) => (s as Map)['libelle']).join(', ')),
+      _ligne('Taille', poids(a['tailleOctets'] as num?)),
+      _ligne('Langues', 'Français'),
+      _ligne('Mise à jour', _date(a['misAJourLe'] as String?)),
+    ];
+    final visibles = _infosOuvertes ? lignes : lignes.take(3).toList();
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [
+        Text('Informations techniques',
+            style: corps(11.5, poids: FontWeight.w600, couleur: Encre.gris)),
+        const Spacer(),
+        TextButton(
+          onPressed: () => setState(() => _infosOuvertes = !_infosOuvertes),
+          style: TextButton.styleFrom(
+            padding: EdgeInsets.zero,
+            minimumSize: const Size(0, 28),
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            foregroundColor: Encre.bleu,
+          ),
+          child: Text(_infosOuvertes ? 'Voir moins' : 'Voir plus',
+              style: corps(10.5, poids: FontWeight.w600, couleur: Encre.bleu)),
+        ),
+      ]),
+      ...visibles,
+    ]);
+  }
 
   void _ouvrirApercu(BuildContext context, Api api, List<String> urls, int depart) {
     showDialog<void>(
@@ -700,9 +736,9 @@ class _FicheState extends State<Fiche> with WidgetsBindingObserver {
   }
 
   Widget _ligneWidget(String libelle, Widget valeur) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 10),
+        padding: const EdgeInsets.symmetric(vertical: 3),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          SizedBox(width: 130, child: Text(libelle, style: corps(12, couleur: Encre.gris))),
+          SizedBox(width: 108, child: Text(libelle, style: corps(10, couleur: Encre.gris))),
           Expanded(child: Align(alignment: Alignment.centerRight, child: valeur)),
         ]),
       );
@@ -722,12 +758,12 @@ class _FicheState extends State<Fiche> with WidgetsBindingObserver {
   }
 
   Widget _ligne(String libelle, String valeur) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8),
+        padding: const EdgeInsets.symmetric(vertical: 3),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          SizedBox(width: 130, child: Text(libelle, style: corps(12, couleur: Encre.gris))),
+          SizedBox(width: 108, child: Text(libelle, style: corps(10, couleur: Encre.gris))),
           Expanded(
             child: Text(valeur, textAlign: TextAlign.right,
-                style: corps(12, couleur: Encre.encre2)),
+                style: corps(10.5, couleur: Encre.encre2)),
           ),
         ]),
       );
