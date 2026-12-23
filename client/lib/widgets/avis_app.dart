@@ -482,6 +482,7 @@ class _FilAvis extends StatelessWidget {
                 : Colors.transparent,
             border: Border.all(color: Encre.trait),
             borderRadius: BorderRadius.circular(10),
+            boxShadow: niveau == 0 && !sombre ? Encre.ombreDouce : null,
           ),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [

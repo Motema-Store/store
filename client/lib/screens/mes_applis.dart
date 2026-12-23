@@ -214,6 +214,7 @@ class _MesApplisState extends State<MesApplis> {
       decoration: BoxDecoration(
         color: sombre ? Encre.papierSombre : Colors.white,
         border: Border.all(color: maj ? Encre.traitFort : Encre.trait),
+        boxShadow: sombre ? null : Encre.ombreDouce,
         borderRadius: BorderRadius.circular(12),
       ),
       child: Row(children: [

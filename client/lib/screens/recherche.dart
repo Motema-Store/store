@@ -299,6 +299,7 @@ class _RechercheState extends State<Recherche> {
               color: sombre ? Encre.papierSombre : Colors.white,
               border: Border.all(color: Encre.trait),
               borderRadius: BorderRadius.circular(12),
+              boxShadow: sombre ? null : Encre.ombreDouce,
             ),
             child: Row(children: [
               LogoApp(

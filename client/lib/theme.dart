@@ -8,7 +8,11 @@ abstract class Encre {
   static const azur = Color(0xFF00A5FF);
   static const encre2 = Color(0xFF2E446F);
   static const gris = Color(0xFF5E6F8C);
-  static const trait = Color(0xFFDFE8F6);
+  static const trait = Color(0xFFE8F0FA);
+  static const ombreDouce = <BoxShadow>[
+    BoxShadow(color: Color(0x0C07256B), blurRadius: 18, offset: Offset(0, 6)),
+    BoxShadow(color: Color(0x0807256B), blurRadius: 3, offset: Offset(0, 1)),
+  ];
   // 3,4:1 sur blanc : une bordure de champ doit rester visible (WCAG 1.4.11).
   static const traitFort = Color(0xFF7A89A6);
   static const fond = Color(0xFFF4F8FE);
