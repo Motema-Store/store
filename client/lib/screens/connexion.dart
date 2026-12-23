@@ -71,7 +71,7 @@ class _ConnexionState extends State<Connexion> {
             constraints: const BoxConstraints(maxWidth: 420),
             child: SingleChildScrollView(
               child: Padding(
-          padding: const EdgeInsets.fromLTRB(24, 28, 24, 24),
+          padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -89,19 +89,19 @@ class _ConnexionState extends State<Connexion> {
                 const SizedBox(width: 8),
                 Text('Motema Store', style: titre(16, couleur: texte)),
               ]),
-              const SizedBox(height: 24),
+              const SizedBox(height: 16),
               const Etapes(etapes: ['Numéro', 'Code'], courante: 0),
-              const SizedBox(height: 24),
+              const SizedBox(height: 14),
               Text('INSCRIPTION', style: etichete.copyWith(color: Encre.gris)),
+              const SizedBox(height: 4),
+              Text('Votre numéro\nsuffit.', style: titre(27, couleur: texte)),
               const SizedBox(height: 8),
-              Text('Votre numéro\nsuffit.', style: titre(30, couleur: texte)),
-              const SizedBox(height: 12),
               Text(
                 'Un code arrive par SMS. Pas de mot de passe à retenir, rien à '
                 'récupérer si vous changez de téléphone.',
-                style: corps(13.5, couleur: Encre.gris, h: 1.55),
+                style: corps(13, couleur: Encre.gris, h: 1.45),
               ),
-              const SizedBox(height: 32),
+              const SizedBox(height: 18),
               TextField(
                 controller: _numero,
                 keyboardType: TextInputType.phone,
@@ -112,10 +112,10 @@ class _ConnexionState extends State<Connexion> {
                   prefixIcon: Icon(Icons.phone_iphone, size: 18),
                 ),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 6),
               Text('Aucun autre message ne sera envoyé.',
                   style: corps(10.5, couleur: Encre.gris)),
-              const SizedBox(height: 32),
+              const SizedBox(height: 16),
               SizedBox(
                 width: double.infinity,
                 child: FilledButton(
@@ -123,7 +123,7 @@ class _ConnexionState extends State<Connexion> {
                   style: FilledButton.styleFrom(
                     backgroundColor: texte,
                     foregroundColor: sombre ? Encre.nuitSombre : Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    padding: const EdgeInsets.symmetric(vertical: 14),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
                   ),
                   child: Text(_enCours ? 'Envoi…' : 'Recevoir le code',
@@ -135,7 +135,7 @@ class _ConnexionState extends State<Connexion> {
                 const SizedBox(height: 12),
                 Text(_erreur!, style: corps(12, couleur: Encre.echec)),
               ],
-              const SizedBox(height: 16),
+              const SizedBox(height: 10),
               Text(
                 'En continuant, vous acceptez les conditions d’utilisation et la '
                 'politique de confidentialité.',

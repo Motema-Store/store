@@ -9,6 +9,10 @@ import { Etapes } from './etapes';
 type Categorie = { id: string; libelle: string; rubrique: string };
 type Secteur = { id: string; libelle: string };
 
+function hex(buf: ArrayBuffer) {
+  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
 export function FormulaireApp({ categories, secteurs }: { categories: Categorie[]; secteurs: Secteur[] }) {
   const router = useRouter();
   const [etape, setEtape] = useState(0);
@@ -28,6 +32,13 @@ export function FormulaireApp({ categories, secteurs }: { categories: Categorie[
   const [erreur, setErreur] = useState<string | null>(null);
   const [enCours, setEnCours] = useState(false);
   const [pret, setPret] = useState(true);
+  const [versionNom, setVersionNom] = useState('1.0.0');
+  const [versionCode, setVersionCode] = useState(1);
+  const [minSdk, setMinSdk] = useState(26);
+  const [notes, setNotes] = useState('');
+  const [fichier, setFichier] = useState<File | null>(null);
+  const [sha, setSha] = useState<string | null>(null);
+  const [envoi, setEnvoi] = useState<'attente' | 'depot' | 'verification' | 'pret'>('attente');
 
   const filtrees = categories.filter((c) => c.rubrique === rubrique);
 
@@ -39,20 +50,39 @@ export function FormulaireApp({ categories, secteurs }: { categories: Categorie[
       }
       if (!categorieId) return setErreur('Choisissez une catégorie.');
     }
+    if (etape === 2) {
+      if (!versionNom.trim()) return setErreur('Le nom de la première version est requis.');
+      if (!Number.isInteger(versionCode) || versionCode < 1) return setErreur('Le code de version doit être un entier positif.');
+      if (!Number.isInteger(minSdk) || minSdk < 26) return setErreur('Android minimum doit être au moins 26.');
+      if (!fichier) return setErreur('Choisissez le paquet APK ou AAB de la première version.');
+    }
     setErreur(null);
-    setEtape((e) => Math.min(2, e + 1));
+    setEtape((e) => Math.min(3, e + 1));
     setPret(false);
     setTimeout(() => setPret(true), 450);
+  }
+
+  async function choisirPaquet(f: File) {
+    setFichier(f);
+    setSha(null);
+    setEnvoi('attente');
+    setErreur(null);
+    try {
+      setSha(hex(await crypto.subtle.digest('SHA-256', await f.arrayBuffer())));
+    } catch {
+      setSha(null);
+    }
   }
 
   async function envoyer(e: React.FormEvent) {
     e.preventDefault();
     if (!pret) return;
-    if (etape < 2) { suivant(); return; }
+    if (etape < 3) { suivant(); return; }
     if (!nom.trim() || !packageName.trim() || !categorieId) {
       setErreur('Revenez à l’étape Informations : un champ obligatoire manque.');
       return;
     }
+    if (!fichier) { setErreur('Choisissez le paquet APK ou AAB de la première version.'); return; }
     setErreur(null);
     setEnCours(true);
     const r = await fetch('/api/proxy/dev/apps', {
@@ -73,19 +103,71 @@ export function FormulaireApp({ categories, secteurs }: { categories: Categorie[
       }),
     });
     const data = await r.json().catch(() => ({}));
-    setEnCours(false);
     if (!r.ok) {
+      setEnCours(false);
       setErreur(data?.detail ?? data?.title ?? 'Création refusée.');
       return;
     }
-    router.push(`/apps/${data.id}`);
+    const appId = data.id as string;
+    const rv = await fetch(`/api/proxy/dev/apps/${appId}/versions`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        versionName: versionNom.trim(), versionCode: Number(versionCode),
+        minSdk: Number(minSdk), notes: notes.trim() || undefined,
+      }),
+    });
+    const version = await rv.json().catch(() => ({}));
+    if (!rv.ok) {
+      setEnCours(false);
+      setErreur('Application créée, mais la première version a été refusée. Reprenez la version depuis sa fiche.');
+      router.push(`/apps/${appId}`);
+      return;
+    }
+    const versionId = version.id as string;
+    try {
+      const empreinte = sha ?? hex(await crypto.subtle.digest('SHA-256', await fichier.arrayBuffer()));
+      setEnvoi('depot');
+      const ru = await fetch(`/api/proxy/dev/versions/${versionId}/upload-url`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          sha256: empreinte, tailleOctets: fichier.size,
+          contentType: 'application/vnd.android.package-archive',
+        }),
+      });
+      const url = await ru.json();
+      if (!ru.ok) throw new Error(url?.detail ?? 'URL de téléversement refusée.');
+      const depot = await fetch(url.url, {
+        method: 'PUT',
+        headers: { 'content-type': 'application/vnd.android.package-archive' },
+        body: fichier,
+      });
+      if (!depot.ok) throw new Error('Le dépôt du fichier a échoué.');
+      setEnvoi('verification');
+      const fin = await fetch(`/api/proxy/dev/versions/${versionId}/upload-complete`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ uploadId: url.uploadId }),
+      });
+      const artefact = await fin.json();
+      if (!fin.ok) throw new Error(artefact?.detail ?? 'Empreinte refusée.');
+      setEnvoi('pret');
+    } catch (err: any) {
+      setEnCours(false);
+      setErreur('Application et version créées, mais le paquet n’a pas été téléversé. Reprenez la version depuis sa fiche.');
+      router.push(`/apps/${appId}`);
+      return;
+    }
+    setEnCours(false);
+    router.push(`/apps/${appId}`);
     router.refresh();
   }
 
   return (
     <form className="form" onSubmit={envoyer}>
       <div className="full">
-        <Etapes etapes={['Informations', 'Visuels', 'Secteurs']} courante={etape} />
+        <Etapes etapes={['Informations', 'Visuels', 'Version', 'Secteurs']} courante={etape} />
       </div>
 
       {etape === 0 && (
@@ -184,6 +266,41 @@ export function FormulaireApp({ categories, secteurs }: { categories: Categorie[
       {etape === 2 && (
         <>
           <div className="full">
+            <span className="etiquette-champ">Paquet de la première version · APK ou AAB</span>
+            <div className="depot">
+              <b>{fichier ? fichier.name : 'Choisir le paquet'}</b>
+              <span>{fichier ? `${(fichier.size / 1048576).toFixed(1)} Mo · empreinte ${sha ? sha.slice(0, 16) + '…' : 'en cours'}` : 'L’empreinte est calculée dans le navigateur, puis vérifiée par le serveur.'}</span>
+              <div style={{ marginTop: 10 }}>
+                <label className="btn sm" style={{ display: 'inline-flex', cursor: 'pointer' }}>
+                  {fichier ? 'Choisir un autre paquet' : 'Choisir le paquet'}
+                  <input type="file" accept=".apk,.aab" onChange={(e) => e.target.files?.[0] && choisirPaquet(e.target.files[0])} />
+                </label>
+              </div>
+            </div>
+          </div>
+          <label>
+            <span>Nom de la première version</span>
+            <input value={versionNom} onChange={(e) => setVersionNom(e.target.value)} maxLength={20} placeholder="1.0.0" />
+          </label>
+          <label>
+            <span>Code de version</span>
+            <input type="number" className="mono" min={1} value={versionCode} onChange={(e) => setVersionCode(Number(e.target.value))} />
+            <div className="aide">Android refuse un code déjà utilisé.</div>
+          </label>
+          <label>
+            <span>Android minimum · API</span>
+            <input type="number" className="mono" min={26} value={minSdk} onChange={(e) => setMinSdk(Number(e.target.value))} />
+          </label>
+          <label>
+            <span>Notes de version</span>
+            <input value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={500} placeholder="Première version publiée." />
+          </label>
+        </>
+      )}
+
+      {etape === 3 && (
+        <>
+          <div className="full">
             <span className="etiquette-champ">Secteurs concernés · facultatif</span>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
               {secteurs.map((s) => {
@@ -210,6 +327,8 @@ export function FormulaireApp({ categories, secteurs }: { categories: Categorie[
               <span>{icone ? 'logo fourni' : 'sans logo'}</span>
               <span>{video ? 'vidéo fournie' : 'sans vidéo'}</span>
               <span>{choisis.length} secteur{choisis.length > 1 ? 's' : ''}</span>
+              <span>version {versionNom} · {versionCode}</span>
+              <span>{fichier ? 'paquet fourni' : 'sans paquet'}</span>
               <span>{ram} Mo RAM</span>
               <span>{typeEcran === 'TOUS' ? 'tous écrans' : typeEcran.toLowerCase()}</span>
             </div>
@@ -226,7 +345,7 @@ export function FormulaireApp({ categories, secteurs }: { categories: Categorie[
             Retour
           </button>
         )}
-        {etape < 2 ? (
+        {etape < 3 ? (
           <button className="btn" type="button" onClick={suivant}>
             Continuer
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
@@ -234,7 +353,7 @@ export function FormulaireApp({ categories, secteurs }: { categories: Categorie[
         ) : (
           <button className="btn" type="submit" disabled={enCours || !pret}>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>
-            {enCours ? 'Création…' : 'Créer l’application'}
+            {enCours ? (envoi === 'depot' ? 'Téléversement…' : envoi === 'verification' ? 'Vérification…' : 'Création…') : 'Créer l’application et la version'}
           </button>
         )}
         <button className="btn out" type="button" onClick={() => router.push('/')}>Annuler</button>
