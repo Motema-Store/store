@@ -21,6 +21,13 @@
 - [x] Toasts flottants, retours animés et micro-interactions des consoles (cartes, boutons, lignes, états vides avec logo).
 - [x] Journalisation locale des performances de démarrage et de téléchargement.
 
+## Animations — P2 livré
+- [x] Accueil éditorial : Sélection Motema, Coups de cœur, Événements (promotions), en plus des sections existantes.
+- [x] Recommandations expliquées : la section indique pourquoi (« Parce que « Lipa » parle de #… »).
+- [x] États vides illustrés et animés (favoris, notifications), bandeau hors ligne animé, haptique à l’installation.
+- [x] PWA : manifest complété (scope, langue, display_override) et coque mise en cache par le service worker Flutter.
+- [x] Reprise de téléchargement par requête Range quand le serveur la prend en charge.
+
 ## À faire
 - [x] Fiche application : logo, nom et cœur à gauche, petit bouton Installer rond à droite ; aperçus puis vidéo puis description ; informations techniques tout en bas, petites et repliées avec Voir plus / Voir moins.
 - [x] Console développeur : enregistrer l'application et sa première version en une seule validation, puis gérer les versions suivantes.

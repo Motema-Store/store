@@ -13,7 +13,28 @@ class BandeauHorsLigne extends StatefulWidget {
   State<BandeauHorsLigne> createState() => _BandeauHorsLigneState();
 }
 
-class _BandeauHorsLigneState extends State<BandeauHorsLigne> {
+class _BandeauHorsLigneState extends State<BandeauHorsLigne>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _pulse = AnimationController(
+    vsync: this, duration: const Duration(milliseconds: 1400),
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.of(context).disableAnimations) {
+      _pulse.stop();
+    } else if (!_pulse.isAnimating) {
+      _pulse.repeat(reverse: true);
+    }
+  }
+
+  @override
+  void dispose() {
+    _pulse.dispose();
+    super.dispose();
+  }
+
   bool _verification = false;
 
   Future<void> _reessayer() async {
@@ -39,8 +60,12 @@ class _BandeauHorsLigneState extends State<BandeauHorsLigne> {
             borderRadius: BorderRadius.circular(10),
           ),
           child: Row(children: [
-            Icon(Icons.cloud_off_rounded, size: 18,
-                color: sombre ? const Color(0xFFD8A656) : const Color(0xFF7D540F)),
+            ScaleTransition(
+              scale: Tween(begin: .88, end: 1.08).animate(
+                  CurvedAnimation(parent: _pulse, curve: Curves.easeInOut)),
+              child: Icon(Icons.cloud_off_rounded, size: 18,
+                  color: sombre ? const Color(0xFFD8A656) : const Color(0xFF7D540F)),
+            ),
             const SizedBox(width: 10),
             Expanded(
               child: Text('Mode hors ligne — vérifiez votre connexion.',

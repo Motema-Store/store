@@ -5,6 +5,7 @@ import '../theme.dart';
 import '../widgets/marque.dart';
 import 'fiche.dart';
 import '../widgets/squelette.dart';
+import '../widgets/etat_vide.dart';
 
 class Favoris extends StatefulWidget {
   const Favoris({super.key});
@@ -60,20 +61,11 @@ class _FavorisState extends State<Favoris> {
           : _liste == null
               ? const SqueletteListe(lignes: 6)
               : _liste!.isEmpty
-                  ? Center(
-                      child: Padding(
-                        padding: const EdgeInsets.all(32),
-                        child: Column(mainAxisSize: MainAxisSize.min, children: [
-                          Text('Rien ici pour l’instant', style: titre(20, couleur: texte)),
-                          const SizedBox(height: 8),
-                          Text(
-                            'Les applications que vous gardez apparaissent ici, '
-                            'et suivent votre compte, pas ce téléphone.',
-                            textAlign: TextAlign.center,
-                            style: corps(12.5, couleur: Encre.gris, h: 1.55),
-                          ),
-                        ]),
-                      ),
+                  ? const EtatVide(
+                      icone: Icons.favorite_border_rounded,
+                      titre: 'Rien ici pour l’instant',
+                      texte: 'Les applications que vous gardez apparaissent ici, '
+                          'et suivent votre compte, pas ce téléphone.',
                     )
                   : ListView.separated(
                       padding: const EdgeInsets.symmetric(horizontal: 24),

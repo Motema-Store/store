@@ -178,7 +178,22 @@ export class CatalogService {
        order by (select count(*) from telechargement t join version vv on vv.id = t.version_id
                  where vv.application_id = a.id) desc, a.maj_le desc limit 6`,
     );
-    const sections = [
+    const selection = await query(
+      `${BASE} where a.statut = 'PUBLIEE'
+       order by (select round(avg(note)::numeric, 1) from avis av
+                 where av.application_id = a.id and av.parent_id is null and not av.masque) desc nulls last,
+                installations desc, a.maj_le desc limit 6`,
+    );
+    const coupsCoeur = await query(
+      `${BASE} where a.statut = 'PUBLIEE'
+       order by (select count(*) from favori f where f.application_id = a.id) desc,
+                installations desc, a.maj_le desc limit 6`,
+    );
+    const sections: any[] = [
+      { titre: 'Sélection Motema', type: 'EDITORIAL', explication: 'Choisie par l’équipe',
+        elements: selection.map((r) => this.resume(r)) },
+      { titre: 'Coups de cœur', type: 'COUP_DE_COEUR', explication: 'Les plus ajoutés aux favoris',
+        elements: coupsCoeur.map((r) => this.resume(r)) },
       { titre: 'Nouveautés', type: 'NOUVEAU' as const, explication: null, elements: nouveautes.data },
       { titre: 'Populaires cette semaine', type: 'POPULAIRE' as const, explication: null,
         elements: populaires.map((r) => this.resume(r)) },
@@ -190,6 +205,13 @@ export class CatalogService {
          and (a.promotion_jusqu is null or a.promotion_jusqu > now())
        order by a.promotion_rang asc, a.maj_le desc limit 10`,
     );
+    if (promos.length > 0) {
+      sections.push({
+        titre: 'Événements', type: 'EVENEMENT',
+        explication: 'Sorties et promotions à ne pas manquer',
+        elements: promos.map((r) => this.resume(r)),
+      });
+    }
     return {
       sections,
       promotions: promos.map((r) => ({ ...this.resume(r), promotionRang: Number(r.promotion_rang) })),

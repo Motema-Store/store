@@ -31,5 +31,16 @@
             "type": "image/png",
             "purpose": "maskable"
         }
+    ],
+    "scope": "./",
+    "lang": "fr",
+    "dir": "ltr",
+    "display_override": [
+        "standalone",
+        "minimal-ui"
+    ],
+    "categories": [
+        "shopping",
+        "productivity"
     ]
 }

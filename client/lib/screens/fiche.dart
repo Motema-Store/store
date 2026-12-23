@@ -41,6 +41,10 @@ class _FicheState extends State<Fiche> with WidgetsBindingObserver {
   String? _cheminPaquet;
   String? _packageInstalle;
   int _versionAttendue = 0;
+  List<Uint8List>? _repriseMorceaux;
+  int _repriseRecus = 0;
+  String? _repriseUrl;
+  String? _repriseVersion;
 
   @override
   void initState() {
@@ -196,18 +200,29 @@ class _FicheState extends State<Fiche> with WidgetsBindingObserver {
       _recus = 0;
       _total = (a['tailleOctets'] as num?)?.toInt() ?? 0;
     });
-    final morceaux = <Uint8List>[];
+    final reprend = _repriseVersion == versionId &&
+        _repriseUrl != null &&
+        _repriseRecus > 0;
+    final morceaux = reprend
+        ? List<Uint8List>.from(_repriseMorceaux ?? const <Uint8List>[])
+        : <Uint8List>[];
     final chrono = Stopwatch()..start();
-    var recus = 0;
+    var recus = reprend ? _repriseRecus : 0;
+    String? urlPaquet;
     try {
       final billet = await session.api.billet(a['id'] as String, versionId);
       final paquet = (billet['paquets'] as List?)?.firstOrNull as Map?;
       if (paquet == null) throw ApiException(404, 'Aucun paquet pour cette version.');
       _total = (paquet['tailleOctets'] as num?)?.toInt() ?? _total;
-      final reponse = await session.api.envoyer(
-        http.Request('GET', Uri.parse(paquet['url'] as String)),
-      );
-      if (reponse.statusCode != 200) {
+      urlPaquet = paquet['url'] as String;
+      final requete = http.Request('GET', Uri.parse(urlPaquet));
+      if (reprend) requete.headers['range'] = 'bytes=$recus-';
+      final reponse = await session.api.envoyer(requete);
+      if (reponse.statusCode == 200 && reprend) {
+        // Le serveur ignore la reprise : on repart du début.
+        morceaux.clear();
+        recus = 0;
+      } else if (reponse.statusCode != 200 && reponse.statusCode != 206) {
         throw ApiException(reponse.statusCode, 'Le paquet n’a pas pu être téléchargé.');
       }
       var dernier = -1;
@@ -229,6 +244,8 @@ class _FicheState extends State<Fiche> with WidgetsBindingObserver {
       debugPrint('motema.perf telechargement_ms=${chrono.elapsedMilliseconds} octets=${octets.length}');
       final empreinte = crypto.sha256.convert(octets).toString();
       if (empreinte != paquet['sha256']) {
+        _repriseMorceaux = null;
+        _repriseRecus = 0;
         throw ApiException(422, 'L’empreinte du paquet ne correspond pas.');
       }
       final chemin = await Installation.sauver('${a['nom']}-$versionId', octets);
@@ -249,16 +266,32 @@ class _FicheState extends State<Fiche> with WidgetsBindingObserver {
         ));
         return;
       }
+      _repriseMorceaux = null;
+      _repriseRecus = 0;
+      _repriseUrl = null;
+      _repriseVersion = null;
       _cheminPaquet = chemin;
       _packageInstalle = a['packageName'] as String?;
       _versionAttendue = (version['versionCode'] as num?)?.toInt() ?? 0;
       setState(() { _telechargement = false; _recus = octets.length; });
       await _lancerInstallateur();
     } on ApiException catch (e) {
+      if (recus > 0 && urlPaquet != null) {
+        _repriseMorceaux = List<Uint8List>.from(morceaux);
+        _repriseRecus = recus;
+        _repriseUrl = urlPaquet;
+        _repriseVersion = versionId;
+      }
       if (!mounted) return;
       setState(() => _telechargement = false);
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
     } catch (e) {
+      if (recus > 0 && urlPaquet != null) {
+        _repriseMorceaux = List<Uint8List>.from(morceaux);
+        _repriseRecus = recus;
+        _repriseUrl = urlPaquet;
+        _repriseVersion = versionId;
+      }
       if (!mounted) return;
       setState(() => _telechargement = false);
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
@@ -321,6 +354,7 @@ class _FicheState extends State<Fiche> with WidgetsBindingObserver {
     final version = await Installation.versionInstallee(pkg);
     if (!mounted) return;
     if (version > 0 && (_versionAttendue == 0 || version >= _versionAttendue)) {
+      HapticFeedback.mediumImpact();
       setState(() {
         _installationLancee = false;
         _installee = true;

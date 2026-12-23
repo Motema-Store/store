@@ -3,6 +3,7 @@ import '../api.dart';
 import '../main.dart';
 import '../theme.dart';
 import '../widgets/squelette.dart';
+import '../widgets/etat_vide.dart';
 
 class Notifications extends StatefulWidget {
   const Notifications({super.key});
@@ -64,20 +65,11 @@ class _NotificationsState extends State<Notifications> {
           : _liste == null
               ? const SqueletteListe(lignes: 6)
               : _liste!.isEmpty
-                  ? Center(
-                      child: Padding(
-                        padding: const EdgeInsets.all(32),
-                        child: Column(mainAxisSize: MainAxisSize.min, children: [
-                          Text('Aucune notification', style: titre(20, couleur: texte)),
-                          const SizedBox(height: 8),
-                          Text(
-                            'Vous serez prévenu des mises à jour des applications '
-                            'que vous suivez, et du traitement de vos signalements.',
-                            textAlign: TextAlign.center,
-                            style: corps(12.5, couleur: Encre.gris, h: 1.55),
-                          ),
-                        ]),
-                      ),
+                  ? const EtatVide(
+                      icone: Icons.notifications_none_rounded,
+                      titre: 'Aucune notification',
+                      texte: 'Vous serez prévenu des mises à jour des applications '
+                          'que vous suivez, et du traitement de vos signalements.',
                     )
                   : ListView.separated(
                       padding: const EdgeInsets.symmetric(horizontal: 24),

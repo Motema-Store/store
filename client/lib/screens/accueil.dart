@@ -29,6 +29,7 @@ class _AccueilState extends State<Accueil> {
   List<Map<String, dynamic>>? _sections;
   List<Map<String, dynamic>> _promotions = [];
   List<Map<String, dynamic>> _recommandes = [];
+  String _raisonRecommandation = 'D’après vos favoris';
   String? _erreur;
 
   @override
@@ -91,7 +92,16 @@ class _AccueilState extends State<Accueil> {
       if (apps.isEmpty) return;
       final ids = favoris.map((f) => f['id']).toSet();
       final liste = apps.where((a) => !ids.contains(a['id'])).take(6).toList();
-      if (mounted) setState(() => _recommandes = liste);
+      final reference = favoris.first['nom'] as String? ?? 'vos favoris';
+      final raison = tags.isNotEmpty
+          ? 'Parce que « $reference » parle de #${tags.first}'
+          : 'Parce que vous avez ajouté « $reference » aux favoris';
+      if (mounted) {
+        setState(() {
+          _recommandes = liste;
+          _raisonRecommandation = raison;
+        });
+      }
     } catch (_) {
       // Les recommandations sont un confort : jamais bloquantes.
     }
@@ -255,7 +265,11 @@ class _AccueilState extends State<Accueil> {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text('Recommandé pour vous', style: titre(20, couleur: texte)),
-                      Text('D’après vos favoris', style: corps(11, couleur: Encre.gris)),
+                      Flexible(
+                        child: Text(_raisonRecommandation,
+                            maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.right,
+                            style: corps(11, couleur: Encre.gris)),
+                      ),
                     ],
                   ),
                 ),
