@@ -19,8 +19,9 @@ import 'connexion.dart';
 import '../widgets/squelette.dart';
 
 class Fiche extends StatefulWidget {
-  const Fiche({super.key, required this.slug});
+  const Fiche({super.key, required this.slug, this.demarrerInstallation = false});
   final String slug;
+  final bool demarrerInstallation;
 
   @override
   State<Fiche> createState() => _FicheState();
@@ -94,6 +95,11 @@ class _FicheState extends State<Fiche> with WidgetsBindingObserver {
       final installe = await Installation.versionInstallee(pkg);
       if (mounted && installe > 0 && attendu > 0 && installe >= attendu) {
         setState(() => _installee = true);
+      }
+      if (widget.demarrerInstallation && mounted && !_installee) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && !_installee) _proposerInstallation();
+        });
       }
     } on ApiException catch (e) {
       final cache = await CacheLocal.lireFiche(widget.slug);

@@ -165,7 +165,7 @@ class _BoutonInstaller extends StatelessWidget {
         onTap: slug == null
             ? null
             : () => Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => Fiche(slug: slug!))),
+                MaterialPageRoute(builder: (_) => Fiche(slug: slug!, demarrerInstallation: true))),
         child: const Padding(
           padding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
