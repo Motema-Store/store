@@ -147,8 +147,13 @@ class _Banniere extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(12),
+    final sombre = Theme.of(context).brightness == Brightness.dark;
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(12),
+        boxShadow: sombre ? null : Encre.ombreDouce,
+      ),
+      clipBehavior: Clip.antiAlias,
       child: Stack(fit: StackFit.expand, children: [
         ImageApi(
           api: api,
@@ -183,6 +188,7 @@ class _CarteCompacte extends StatelessWidget {
         color: sombre ? Encre.papierSombre : Colors.white,
         border: Border.all(color: Encre.trait),
         borderRadius: BorderRadius.circular(12),
+        boxShadow: sombre ? null : Encre.ombreDouce,
       ),
       clipBehavior: Clip.antiAlias,
       child: Row(children: [
