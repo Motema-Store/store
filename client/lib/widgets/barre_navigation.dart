@@ -16,7 +16,7 @@ const _items = [
   _Item('Profil', Icons.person_outline_rounded, Icons.person_rounded),
 ];
 
-/// Barre de navigation basse : pastille animée, icônes pleines et relief doux.
+/// Barre de navigation flottante : capsule sombre, pastille sur l’onglet actif.
 class BarreNavigation extends StatelessWidget {
   const BarreNavigation({super.key, required this.index, required this.onSelected});
 
@@ -25,24 +25,22 @@ class BarreNavigation extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final sombre = Theme.of(context).brightness == Brightness.dark;
-    final fond = sombre ? Encre.papierSombre : Colors.white;
-    final encre = sombre ? Encre.texteSombre : Encre.nuit;
-    final inactif = sombre ? Encre.grisSombre : Encre.gris;
-    return Container(
-      decoration: BoxDecoration(
-        color: fond,
-        border: Border(top: BorderSide(color: Encre.trait)),
-        boxShadow: sombre
-            ? null
-            : const [
-                BoxShadow(color: Color(0x120A1020), blurRadius: 18, offset: Offset(0, -4)),
-              ],
-      ),
-      child: SafeArea(
-        top: false,
-        child: SizedBox(
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 0, 14, 10),
+        child: Container(
           height: 68,
+          padding: const EdgeInsets.symmetric(horizontal: 6),
+          decoration: BoxDecoration(
+            color: const Color(0xF20A1220),
+            borderRadius: BorderRadius.circular(34),
+            border: Border.all(color: const Color(0x33FFFFFF)),
+            boxShadow: const [
+              BoxShadow(color: Color(0x33000000), blurRadius: 22, offset: Offset(0, 8)),
+              BoxShadow(color: Color(0x1407256B), blurRadius: 8, offset: Offset(0, 2)),
+            ],
+          ),
           child: Row(
             children: [
               for (var i = 0; i < _items.length; i++)
@@ -50,8 +48,6 @@ class BarreNavigation extends StatelessWidget {
                   child: _Bouton(
                     item: _items[i],
                     actif: i == index,
-                    encre: encre,
-                    inactif: inactif,
                     onTap: () => onSelected(i),
                   ),
                 ),
@@ -64,71 +60,67 @@ class BarreNavigation extends StatelessWidget {
 }
 
 class _Bouton extends StatelessWidget {
-  const _Bouton({
-    required this.item,
-    required this.actif,
-    required this.encre,
-    required this.inactif,
-    required this.onTap,
-  });
+  const _Bouton({required this.item, required this.actif, required this.onTap});
 
   final _Item item;
   final bool actif;
-  final Color encre;
-  final Color inactif;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final sombre = Theme.of(context).brightness == Brightness.dark;
+    final bleu = Encre.azur;
+    final clair = const Color(0xFFEAF1FF);
     return Semantics(
       button: true,
       selected: actif,
       label: item.label,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
-        child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-          AnimatedContainer(
-            duration: const Duration(milliseconds: 220),
-            curve: Curves.easeOutCubic,
-            width: actif ? 48 : 36,
-            height: 32,
-            decoration: BoxDecoration(
-              color: actif
-                  ? (sombre ? const Color(0xFF1B2940) : Encre.fond)
-                  : Colors.transparent,
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Center(
-              child: TweenAnimationBuilder<double>(
-                tween: Tween(begin: .9, end: actif ? 1.06 : 1),
-                duration: const Duration(milliseconds: 220),
-                curve: Curves.easeOutBack,
-                builder: (context, echelle, enfant) =>
-                    Transform.scale(scale: echelle, child: enfant),
-                child: Icon(
-                  actif ? item.iconePlein : item.icone,
-                  size: 23,
-                  color: actif ? encre : inactif,
-                  shadows: actif
-                      ? [
-                          Shadow(
-                              color: encre.withValues(alpha: .22),
-                              offset: const Offset(0, 3),
-                              blurRadius: 5),
-                        ]
-                      : null,
-                ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 5),
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(28),
+            splashColor: Colors.white.withValues(alpha: .08),
+            highlightColor: Colors.white.withValues(alpha: .04),
+            child: AnimatedContainer(
+              duration: Mouvement.standard,
+              curve: Curves.easeOutCubic,
+              decoration: BoxDecoration(
+                color: actif ? const Color(0xFF263650) : Colors.transparent,
+                borderRadius: BorderRadius.circular(28),
+              ),
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  TweenAnimationBuilder<double>(
+                    tween: Tween(begin: .9, end: actif ? 1.05 : 1),
+                    duration: Mouvement.standard,
+                    curve: Curves.easeOutBack,
+                    builder: (_, echelle, enfant) =>
+                        Transform.scale(scale: echelle, child: enfant),
+                    child: Icon(
+                      actif ? item.iconePlein : item.icone,
+                      size: 24,
+                      color: actif ? bleu : clair,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    item.label,
+                    maxLines: 1,
+                    overflow: TextOverflow.fade,
+                    softWrap: false,
+                    style: corps(10,
+                        poids: actif ? FontWeight.w600 : FontWeight.w500,
+                        couleur: actif ? bleu : clair),
+                  ),
+                ],
               ),
             ),
           ),
-          const SizedBox(height: 2),
-          Text(item.label,
-              style: corps(10,
-                  poids: actif ? FontWeight.w600 : FontWeight.w400,
-                  couleur: actif ? encre : inactif)),
-        ]),
+        ),
       ),
     );
   }
