@@ -155,9 +155,33 @@ class _FicheState extends State<Fiche> with WidgetsBindingObserver {
       ));
       return;
     }
+    final confirme = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: Text('Installer ${a['nom']} ?', style: titre(19, poids: FontWeight.w700)),
+        content: Text(
+          'Voulez-vous confirmer l’installation de ${a['nom']} ? Le téléchargement et l’installation se feront automatiquement.',
+          style: corps(13.5, couleur: Encre.gris),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Annuler'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            style: FilledButton.styleFrom(backgroundColor: Encre.nuit),
+            child: const Text('Oui, je confirme'),
+          ),
+        ],
+      ),
+    );
+    if (confirme != true || !mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
       duration: const Duration(seconds: 2),
-      content: Text('Installation de ${a['nom']}…'),
+      content: Text('Téléchargement de ${a['nom']}…'),
     ));
     await _telechargerEtInstaller(a);
   }
@@ -298,8 +322,20 @@ class _FicheState extends State<Fiche> with WidgetsBindingObserver {
         _installationLancee = false;
         _installee = true;
       });
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        content: Text('Application installée.'),
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        duration: const Duration(seconds: 8),
+        content: const Text('Application installée.'),
+        action: SnackBarAction(
+          label: 'Ouvrir',
+          onPressed: () async {
+            final ouvert = await Installation.open(pkg);
+            if (!ouvert && mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                content: Text('Impossible d’ouvrir l’application.'),
+              ));
+            }
+          },
+        ),
       ));
     }
   }

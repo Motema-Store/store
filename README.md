@@ -79,7 +79,7 @@ Les empreintes SHA-256 et tailles des artefacts sont recalculées depuis les fic
 
 ## Installation Android
 
-L’installation se fait depuis la fiche : un toast confirme le démarrage, le compteur de téléchargement s’affiche à côté du bouton Installer, puis le programme d’installation Android s’ouvre. Au retour, un toast « Application installée » confirme la version détectée.
+L’installation se fait depuis la fiche : une confirmation « Installer … ? / Oui, je confirme » précède le téléchargement, le compteur s’affiche à côté du bouton Installer, puis le programme d’installation Android s’ouvre. Au retour, un toast « Application installée » propose d’ouvrir l’application.
 
 
 
