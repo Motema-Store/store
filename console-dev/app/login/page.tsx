@@ -33,11 +33,8 @@ export default function Connexion() {
     <div className="connexion">
       <div className="carte-connexion">
         <div className="brand">
-          <span className="glyph">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-              strokeWidth="1.8" strokeLinejoin="round"><path d="M12 20.2 4.9 13a4.6 4.6 0 1 1 7.1-5.8 4.6 4.6 0 1 1 7.1 5.8Z" /></svg>
-          </span>
-          <div><b>Motema</b><span>Console développeur</span></div>
+          <img className="glyph" src="/logo-motema.png" alt="Motema Store" />
+          <div><b>Motema Store</b><span>Console développeur</span></div>
         </div>
         <h1>Publier vos applications</h1>
         <p className="lede">Connectez-vous avec le compte de votre éditeur.

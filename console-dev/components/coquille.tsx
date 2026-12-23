@@ -67,11 +67,8 @@ export function Coquille({
       </button>
       <aside id="nav-principal" className={menuOuvert ? 'side ouvert' : 'side'}>
         <div className="brand">
-          <span className="glyph">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-              strokeWidth="1.8" strokeLinejoin="round"><path d="M12 20.2 4.9 13a4.6 4.6 0 1 1 7.1-5.8 4.6 4.6 0 1 1 7.1 5.8Z" /></svg>
-          </span>
-          <div><b>Motema</b><span>Console développeur</span></div>
+          <img className="glyph" src="/logo-motema.png" alt="Motema Store" />
+          <div><b>Motema Store</b><span>Console développeur</span></div>
         </div>
         <nav>
           <Link href="/" className={actif === 'tableau' ? 'on' : ''}><Icone nom="tableau" />Tableau de bord</Link>

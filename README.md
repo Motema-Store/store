@@ -69,6 +69,10 @@ recette/      plan de recette et 106 cas
 
 Un écran de chargement HTML (cœur Motema, nom, barre) est affiché avant le premier rendu Flutter et retiré sur `flutter-first-frame`. Il évite la page blanche pendant le téléchargement de CanvasKit et des assets.
 
+## Charte graphique
+
+Le logo Motema Store est dans `client/assets/logo-motema.png`. Palette : bleu nuit `#07256B`, bleu `#016BC1`, azur `#00A5FF`, fond `#F4F8FE`. Le loader web animé (M fixe, cœur pendulaire) est dans `client/web/motema-loader.*`.
+
 ## Session
 
 Le jeton d'accès et le jeton de rafraîchissement sont conservés localement. Un 401 déclenche un rafraîchissement automatique (une seule requête de renouvellement à la fois) et la requête initiale est rejouée. Le dernier profil est mis en cache pour rester connecté hors ligne.

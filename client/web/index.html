@@ -6,7 +6,7 @@
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="description" content="Motema Store — découvrez, téléchargez et mettez à jour les applications et jeux Android congolais.">
-  <meta name="theme-color" content="#0a1020">
+  <meta name="theme-color" content="#07256B">
   <meta property="og:title" content="Motema Store">
   <meta property="og:description" content="Le store des applications et jeux Android congolais.">
   <meta property="og:type" content="website">
@@ -22,6 +22,8 @@
 
   <title>Motema Store</title>
   <link rel="manifest" href="manifest.json">
+  <link rel="stylesheet" href="motema-loader.css">
+  <script src="motema-loader.js"></script>
 
   <style>
     @font-face {
@@ -33,34 +35,39 @@
       font-weight: 400; font-display: swap;
     }
     :root { color-scheme: light; }
-    html, body { margin: 0; padding: 0; background: #f5f7fa; }
+    html, body { margin: 0; padding: 0; background: #F4F8FE; }
     #motema-loader {
       position: fixed; inset: 0; z-index: 99999;
       display: flex; flex-direction: column; align-items: center; justify-content: center;
-      gap: 0; background: #f5f7fa; color: #0a1020;
+      gap: 0; background: #F4F8FE; color: #07256B;
       font-family: Archivo, system-ui, -apple-system, "Segoe UI", sans-serif;
       transition: opacity .35s ease, visibility .35s ease;
     }
     #motema-loader.parti { opacity: 0; visibility: hidden; pointer-events: none; }
     #motema-loader .coeur {
-      width: 58px; height: 58px; color: #17368f;
+      width: 58px; height: 58px; color: #00A5FF;
       animation: battre 1.15s ease-in-out infinite, teinte 3.2s ease-in-out infinite;
-      filter: drop-shadow(0 6px 14px rgba(23, 54, 143, .28));
+      filter: drop-shadow(0 6px 14px rgba(0, 165, 255, .30));
     }
     #motema-loader .marque {
       margin-top: 18px; font-family: Fraunces, Georgia, "Times New Roman", serif;
       font-size: 30px; font-weight: 500; letter-spacing: -.02em;
     }
     #motema-loader .sous {
-      margin-top: 6px; color: #616d7b; font-size: 12.5px; letter-spacing: .01em;
+      margin-top: 6px; color: #5E6F8C; font-size: 12.5px; letter-spacing: .01em;
     }
     #motema-loader .ligne {
       width: 148px; height: 3px; margin-top: 20px; overflow: hidden;
-      background: #e4e8f0; border-radius: 99px;
+      background: #DFE8F6; border-radius: 99px;
     }
+    #motema-loader { background: #07256B; color: #fff; }
+    #motema-loader .marque { color: #fff; }
+    #motema-loader .sous { color: rgba(255,255,255,.72); }
+    #motema-loader .ligne { background: rgba(255,255,255,.18); }
+    #motema-loader .motema-loader { filter: drop-shadow(0 10px 26px rgba(0, 165, 255, .38)); }
     #motema-loader .ligne::after {
       content: ""; display: block; width: 46%; height: 100%;
-      background: #17368f; border-radius: 99px;
+      background: linear-gradient(90deg, #016BC1, #00A5FF); border-radius: 99px;
       animation: glisser 1.2s ease-in-out infinite;
     }
     @keyframes battre {
@@ -68,7 +75,7 @@
       50% { transform: scale(1.12); }
     }
     @keyframes teinte {
-      0%, 100% { color: #17368f; }
+      0%, 100% { color: #00A5FF; }
       55% { color: #93aef5; }
     }
     @keyframes glisser {
@@ -83,9 +90,7 @@
 </head>
 <body>
   <div id="motema-loader" role="status" aria-live="polite" aria-label="Chargement de Motema Store">
-    <svg class="coeur" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-      <path d="M12 21.1 3.9 13a5.2 5.2 0 0 1 7.3-7.4l.8.8.8-.8A5.2 5.2 0 0 1 20.1 13Z"/>
-    </svg>
+    <div class="motema-loader" data-motema-loader data-size="132px" data-speed="1"></div>
     <div class="marque">Motema Store</div>
     <div class="sous">Chargement de la boutique…</div>
     <div class="ligne" aria-hidden="true"></div>

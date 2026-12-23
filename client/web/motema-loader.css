@@ -1,0 +1,15 @@
+/* Motema Store loader - M fixe, coeur pendulaire */
+.motema-loader{--motema-size:96px;--motema-duration:1.8s;width:var(--motema-size);height:var(--motema-size);display:inline-block;line-height:0}
+.motema-loader svg{width:100%;height:100%;display:block;overflow:visible}
+.motema-loader .motema-heart-swing{transform-origin:0 0;animation:motema-swing var(--motema-duration) infinite;will-change:transform}
+.motema-loader.is-paused .motema-heart-swing{animation-play-state:paused}
+@keyframes motema-swing{
+  0%  {transform:rotate(0deg);animation-timing-function:cubic-bezier(0.61,1,0.88,1)}
+  22% {transform:rotate(-12.9deg);animation-timing-function:linear}
+  28% {transform:rotate(-12.9deg);animation-timing-function:cubic-bezier(0.12,0,0.39,0)}
+  50% {transform:rotate(0deg);animation-timing-function:cubic-bezier(0.61,1,0.88,1)}
+  72% {transform:rotate(14.4deg);animation-timing-function:linear}
+  78% {transform:rotate(14.4deg);animation-timing-function:cubic-bezier(0.12,0,0.39,0)}
+  100%{transform:rotate(0deg)}
+}
+@media (prefers-reduced-motion:reduce){.motema-loader{--motema-duration:3.6s}}

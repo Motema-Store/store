@@ -1,7 +1,7 @@
 name: motema_client
 description: "Motema Store — application Android (Flutter)."
 publish_to: 'none'
-version: 1.0.0+22
+version: 1.0.0+23
 
 environment:
   sdk: ^3.9.0
@@ -29,6 +29,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/fonts/
+    - assets/logo-motema.png
   fonts:
     - family: Fraunces
       fonts:

@@ -1,11 +1,11 @@
 {
-    "name": "motema_client",
-    "short_name": "motema_client",
+    "name": "Motema Store",
+    "short_name": "Motema Store",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#F4F8FE",
+    "theme_color": "#07256B",
+    "description": "Découvrez, téléchargez et mettez à jour les applications et jeux Android congolais.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

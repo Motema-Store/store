@@ -1,0 +1,16 @@
+# Tâches Motema Store
+
+## Fait
+- [x] Nouveau logo Motema Store intégré au client (accueil, connexion, chargement), à l'APK, au web (icônes, favicon, manifest), à iOS et aux deux consoles.
+- [x] Charte graphique alignée sur le logo : bleu nuit `#07256B`, bleu `#016BC1`, azur `#00A5FF`, fonds `#F4F8FE`.
+- [x] Loader animé du M avec cœur pendulaire intégré au démarrage web.
+- [x] Session persistante, renouvellement automatique du jeton, fonctionnement hors ligne avec profil en cache.
+- [x] Confirmation d'installation dans l'application, compteur sur la fiche, toast de fin avec action Ouvrir.
+- [x] Empreintes des artefacts recalculées et APK de démonstration installables.
+
+## À faire
+- [ ] Fiche application : logo, nom et cœur à gauche, petit bouton Installer rond à droite ; aperçus puis vidéo puis description ; informations techniques tout en bas, petites et repliées avec Voir plus / Voir moins.
+- [ ] Console développeur : enregistrer l'application et sa première version en une seule validation, puis gérer les versions suivantes.
+- [ ] Consoles développeur et administrateur : réduire les espaces, marges et interlignes, compacter les écrans.
+- [ ] Écran de connexion : capitaliser l'espace.
+- [ ] Référentiels : documents, fiche technique, cahier des charges (à préciser).

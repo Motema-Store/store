@@ -1,26 +1,28 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Deux couleurs seulement : le bleu de nuit et le blanc.
+/// Charte Motema Store : bleu nuit, bleu électrique et azur du logo.
 abstract class Encre {
-  static const nuit = Color(0xFF0A1020);
-  static const encre2 = Color(0xFF33405A);
-  static const gris = Color(0xFF616D7B);
-  static const trait = Color(0xFFE4E8F0);
+  static const nuit = Color(0xFF07256B);
+  static const bleu = Color(0xFF016BC1);
+  static const azur = Color(0xFF00A5FF);
+  static const encre2 = Color(0xFF2E446F);
+  static const gris = Color(0xFF5E6F8C);
+  static const trait = Color(0xFFDFE8F6);
   // 3,4:1 sur blanc : une bordure de champ doit rester visible (WCAG 1.4.11).
-  static const traitFort = Color(0xFF7D8798);
-  static const fond = Color(0xFFF5F7FA);
+  static const traitFort = Color(0xFF7A89A6);
+  static const fond = Color(0xFFF4F8FE);
   static const papier = Color(0xFFFFFFFF);
   static const ok = Color(0xFF116B52);
   static const attente = Color(0xFF7D540F);
   static const echec = Color(0xFF9E3023);
 
-  static const nuitSombre = Color(0xFF060B15);
-  static const papierSombre = Color(0xFF0C1424);
-  static const traitSombre = Color(0xFF192334);
-  static const grisSombre = Color(0xFF8593A9);
-  static const texteSombre = Color(0xFFF2F5FA);
-  static const encre2Sombre = Color(0xFFC0CBDD);
+  static const nuitSombre = Color(0xFF04122C);
+  static const papierSombre = Color(0xFF081B3E);
+  static const traitSombre = Color(0xFF17305A);
+  static const grisSombre = Color(0xFF9AAAC4);
+  static const texteSombre = Color(0xFFF4F8FF);
+  static const encre2Sombre = Color(0xFFC6D4EA);
 }
 
 ThemeData themeClair() => _base(
@@ -60,6 +62,9 @@ ThemeData _base({
       seedColor: Encre.nuit,
       brightness: texte == Encre.nuit ? Brightness.light : Brightness.dark,
       surface: papier,
+    ).copyWith(
+      primary: texte == Encre.nuit ? Encre.bleu : Encre.azur,
+      secondary: Encre.azur,
     ),
     fontFamily: 'Archivo',
   );

@@ -88,11 +88,8 @@ export function Coquille({ compte, actif, children }: {
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
         </button>
         <div className="brand">
-          <span className="glyph">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-              strokeWidth="1.8" strokeLinejoin="round"><path d="M12 20.2 4.9 13a4.6 4.6 0 1 1 7.1-5.8 4.6 4.6 0 1 1 7.1 5.8Z" /></svg>
-          </span>
-          <div><b>Motema</b><span>Administration</span></div>
+          <img className="glyph" src="/logo-motema.png" alt="Motema Store" />
+          <div><b>Motema Store</b><span>Administration</span></div>
         </div>
         <nav>
           {LIENS.map(([href, icone, titre]) => (

@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../theme.dart';
 
-/// État de chargement : un cœur bleu qui bat, dans la palette Motema.
+/// État de chargement : le logo Motema qui bat, dans la charte du store.
 class CoeurChargement extends StatefulWidget {
   const CoeurChargement({super.key, this.message = 'Chargement…', this.taille = 42});
 
@@ -35,21 +35,35 @@ class _CoeurChargementState extends State<CoeurChargement>
           animation: _controle,
           builder: (context, _) {
             final t = Curves.easeInOut.transform(_controle.value);
-            final couleur = Color.lerp(
-                const Color(0xFF17368F), const Color(0xFF93AEF5), t)!;
+            final halo = Color.lerp(
+                const Color(0xFF016BC1), const Color(0xFF00A5FF), t)!;
             return Transform.scale(
-              scale: .88 + .18 * t,
-              child: Icon(Icons.favorite,
-                  size: widget.taille,
-                  color: couleur,
-                  shadows: [
-                    Shadow(color: couleur.withValues(alpha: .35), blurRadius: 16),
-                    Shadow(
-                        color: (sombre ? Colors.black : const Color(0xFF17368F))
-                            .withValues(alpha: .18),
-                        offset: const Offset(0, 5),
-                        blurRadius: 8),
-                  ]),
+              scale: .9 + .12 * t,
+              child: Container(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(widget.taille * .55),
+                  boxShadow: [
+                    BoxShadow(
+                        color: halo.withValues(alpha: .34),
+                        blurRadius: 22,
+                        spreadRadius: 1),
+                    if (!sombre)
+                      BoxShadow(
+                          color: const Color(0xFF07256B).withValues(alpha: .16),
+                          offset: const Offset(0, 6),
+                          blurRadius: 12),
+                  ],
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(widget.taille * .26),
+                  child: Image.asset(
+                    'assets/logo-motema.png',
+                    width: widget.taille * 1.4,
+                    height: widget.taille * 1.4,
+                    fit: BoxFit.cover,
+                  ),
+                ),
+              ),
             );
           },
         ),
