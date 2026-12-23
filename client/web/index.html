@@ -44,11 +44,6 @@
       transition: opacity .35s ease, visibility .35s ease;
     }
     #motema-loader.parti { opacity: 0; visibility: hidden; pointer-events: none; }
-    #motema-loader .coeur {
-      width: 58px; height: 58px; color: #00A5FF;
-      animation: battre 1.15s ease-in-out infinite, teinte 3.2s ease-in-out infinite;
-      filter: drop-shadow(0 6px 14px rgba(0, 165, 255, .30));
-    }
     #motema-loader .marque {
       margin-top: 18px; font-family: Fraunces, Georgia, "Times New Roman", serif;
       font-size: 30px; font-weight: 500; letter-spacing: -.02em;
@@ -73,10 +68,6 @@
     @keyframes battre {
       0%, 100% { transform: scale(.9); }
       50% { transform: scale(1.12); }
-    }
-    @keyframes teinte {
-      0%, 100% { color: #00A5FF; }
-      55% { color: #93aef5; }
     }
     @keyframes glisser {
       0% { transform: translateX(-110%); }

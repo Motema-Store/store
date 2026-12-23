@@ -3,7 +3,7 @@
 ## Fait
 - [x] Nouveau logo Motema Store intégré au client (accueil, connexion, chargement), à l'APK, au web (icônes, favicon, manifest), à iOS et aux deux consoles.
 - [x] Charte graphique alignée sur le logo : bleu nuit `#07256B`, bleu `#016BC1`, azur `#00A5FF`, fonds `#F4F8FE`.
-- [x] Loader animé du M avec cœur pendulaire intégré au démarrage web.
+- [x] Loader animé du M avec cœur pendulaire intégré au démarrage web et aux états de chargement Flutter (ancien cœur simple retiré).
 - [x] Session persistante, renouvellement automatique du jeton, fonctionnement hors ligne avec profil en cache.
 - [x] Confirmation d'installation dans l'application, compteur sur la fiche, toast de fin avec action Ouvrir.
 - [x] Empreintes des artefacts recalculées et APK de démonstration installables.

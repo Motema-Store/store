@@ -71,7 +71,7 @@ Un écran de chargement HTML (cœur Motema, nom, barre) est affiché avant le pr
 
 ## Charte graphique
 
-Le logo Motema Store est dans `client/assets/logo-motema.png`. Palette : bleu nuit `#07256B`, bleu `#016BC1`, azur `#00A5FF`, fond `#F4F8FE`. Le loader web animé (M fixe, cœur pendulaire) est dans `client/web/motema-loader.*`.
+Le logo Motema Store est dans `client/assets/logo-motema.png`. Palette : bleu nuit `#07256B`, bleu `#016BC1`, azur `#00A5FF`, fond `#F4F8FE`. Le loader web animé (M fixe, cœur pendulaire) est dans `client/web/motema-loader.*` et le chargeur Flutter dans `client/lib/widgets/motema_loader.dart`.
 
 ## Session
 
