@@ -7,6 +7,7 @@ Documents de référence du projet :
 - **Backlog produit** : `out/BCK-001_Backlog_produit.pdf` (source `build_backlog.py`)
 - **Contrat d'API OpenAPI** : `api/openapi.yaml` et `out/MOTEMA-openapi.yaml`
 - **Note de version** : `out/REL-001_Note_de_version_1.0.0.pdf`
+- **Benchmark UI/UX et animation** : `BENCHMARK_UI_UX.md`
 - **Maquettes** : `maquettes/` et archives `Maquettes-Motema-Store-v2.zip`
 
 Ces référentiels sont à régénérer après chaque évolution majeure du périmètre ou du contrat d'API.
