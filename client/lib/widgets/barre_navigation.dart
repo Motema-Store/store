@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../theme.dart';
+import '../telechargements.dart';
 
 class _Item {
   const _Item(this.label, this.icone, this.iconePlein);
@@ -25,7 +26,9 @@ class BarreNavigation extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SafeArea(
+    return AnimatedBuilder(
+      animation: Telechargements.instance,
+      builder: (context, _) => SafeArea(
       top: false,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(14, 0, 14, 10),
@@ -48,6 +51,7 @@ class BarreNavigation extends StatelessWidget {
                   child: _Bouton(
                     item: _items[i],
                     actif: i == index,
+                    telechargements: i == 2 ? Telechargements.instance.nombre : 0,
                     onTap: () => onSelected(i),
                   ),
                 ),
@@ -55,16 +59,20 @@ class BarreNavigation extends StatelessWidget {
           ),
         ),
       ),
+      ),
     );
   }
 }
 
 class _Bouton extends StatelessWidget {
-  const _Bouton({required this.item, required this.actif, required this.onTap});
+  const _Bouton({
+    required this.item, required this.actif, required this.onTap, this.telechargements = 0,
+  });
 
   final _Item item;
   final bool actif;
   final VoidCallback onTap;
+  final int telechargements;
 
   @override
   Widget build(BuildContext context) {
@@ -100,10 +108,8 @@ class _Bouton extends StatelessWidget {
                     curve: Curves.easeOutBack,
                     builder: (_, echelle, enfant) =>
                         Transform.scale(scale: echelle, child: enfant),
-                    child: Icon(
-                      actif ? item.iconePlein : item.icone,
-                      size: 24,
-                      color: actif ? bleu : clair,
+                    child: _IconeNav(
+                      item: item, actif: actif, count: telechargements, bleu: bleu, clair: clair,
                     ),
                   ),
                   const SizedBox(height: 2),
@@ -122,6 +128,90 @@ class _Bouton extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+
+class _IconeNav extends StatefulWidget {
+  const _IconeNav({
+    required this.item, required this.actif, required this.count,
+    required this.bleu, required this.clair,
+  });
+  final _Item item;
+  final bool actif;
+  final int count;
+  final Color bleu;
+  final Color clair;
+
+  @override
+  State<_IconeNav> createState() => _IconeNavState();
+}
+
+class _IconeNavState extends State<_IconeNav> with SingleTickerProviderStateMixin {
+  late final AnimationController _pulse = AnimationController(
+    vsync: this, duration: const Duration(milliseconds: 720),
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.count > 0) _pulse.repeat(reverse: true);
+  }
+
+  @override
+  void didUpdateWidget(covariant _IconeNav old) {
+    super.didUpdateWidget(old);
+    if (widget.count > 0 && !_pulse.isAnimating) {
+      _pulse.repeat(reverse: true);
+    } else if (widget.count == 0 && _pulse.isAnimating) {
+      _pulse.stop();
+    }
+  }
+
+  @override
+  void dispose() {
+    _pulse.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final icone = Icon(
+      widget.actif ? widget.item.iconePlein : widget.item.icone,
+      size: 24,
+      color: widget.actif ? widget.bleu : widget.clair,
+    );
+    if (widget.count <= 0) return icone;
+    return AnimatedBuilder(
+      animation: _pulse,
+      builder: (context, enfant) => Transform.scale(
+        scale: .92 + .1 * Curves.easeInOut.transform(_pulse.value),
+        child: enfant,
+      ),
+      child: Stack(clipBehavior: Clip.none, children: [
+        icone,
+        Positioned(
+          right: -10, top: -7,
+          child: Container(
+            constraints: const BoxConstraints(minWidth: 17, minHeight: 17),
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: const Color(0xFFE5484D),
+              borderRadius: BorderRadius.circular(99),
+              border: Border.all(color: const Color(0xFF0A1220), width: 1.5),
+            ),
+            child: Text(
+              widget.count > 9 ? '9+' : '${widget.count}',
+              style: const TextStyle(
+                fontFamily: 'Archivo', fontSize: 8.5, fontWeight: FontWeight.w700,
+                color: Colors.white, height: 1,
+              ),
+            ),
+          ),
+        ),
+      ]),
     );
   }
 }

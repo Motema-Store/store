@@ -1,7 +1,7 @@
 name: motema_client
 description: "Motema Store — application Android (Flutter)."
 publish_to: 'none'
-version: 1.0.0+38
+version: 1.0.0+39
 
 environment:
   sdk: ^3.9.0

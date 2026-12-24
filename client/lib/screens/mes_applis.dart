@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../installation.dart';
 import '../installation_model.dart';
 import '../cache_local.dart';
+import '../registre_installations.dart';
+import '../telechargements.dart';
 import '../reseau.dart';
 import '../widgets/bandeau_hors_ligne.dart';
 import '../main.dart';
@@ -47,7 +49,9 @@ class _MesApplisState extends State<MesApplis> {
     } catch (_) {
       histo = await CacheLocal.lireTelechargements();
     }
-    final installees = await Installation.installed();
+    final toutes = await Installation.installed();
+    final inscrites = await RegistreInstallations.paquets();
+    final installees = toutes.where((i) => inscrites.contains(i.packageName)).toList();
     final dispo = await Installation.disponible();
     if (!mounted) return;
     setState(() {
@@ -94,7 +98,9 @@ class _MesApplisState extends State<MesApplis> {
       ),
     );
     if (confirme != true) return;
-    await Installation.uninstall((e['installee'] as AppInstallee).packageName);
+    final paquet = (e['installee'] as AppInstallee).packageName;
+    await Installation.uninstall(paquet);
+    await RegistreInstallations.supprimer(paquet);
     await Future<void>.delayed(const Duration(seconds: 1));
     await _charger();
   }
@@ -125,6 +131,18 @@ class _MesApplisState extends State<MesApplis> {
                   child: ListView(
                     padding: const EdgeInsets.fromLTRB(24, 12, 24, 32),
                     children: [
+                      AnimatedBuilder(
+                        animation: Telechargements.instance,
+                        builder: (context, _) {
+                          final actifs = Telechargements.instance.actifs;
+                          if (actifs.isEmpty) return const SizedBox.shrink();
+                          return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            _Titre(texte: 'Téléchargements en cours', nombre: actifs.length),
+                            for (final t in actifs) _carteTelechargement(t, texte, sombre),
+                            const SizedBox(height: 12),
+                          ]);
+                        },
+                      ),
                       if (!_android)
                         Container(
                           padding: const EdgeInsets.all(14),
@@ -202,6 +220,44 @@ class _MesApplisState extends State<MesApplis> {
                 ),
         ),
       ]),
+    );
+  }
+
+  Widget _carteTelechargement(TelechargementActif t, Color texte, bool sombre) {
+    return GestureDetector(
+      onTap: () => Navigator.of(context).push(MaterialPageRoute(
+        builder: (_) => Fiche(slug: t.slug),
+      )),
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 8),
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: sombre ? Encre.papierSombre : Colors.white,
+          border: Border.all(color: Encre.trait),
+          boxShadow: sombre ? null : Encre.ombreDouce,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            const Icon(Icons.download_rounded, size: 18, color: Encre.bleu),
+            const SizedBox(width: 8),
+            Expanded(child: Text(t.nom, style: corps(13, poids: FontWeight.w600, couleur: texte))),
+            Text('${t.pourcent} %', style: corps(11, couleur: Encre.gris)),
+          ]),
+          const SizedBox(height: 8),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(3),
+            child: LinearProgressIndicator(
+              value: t.total == 0 ? null : t.recus / t.total,
+              minHeight: 3,
+              backgroundColor: Encre.trait,
+              color: Encre.bleu,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(t.statut, style: corps(10, couleur: Encre.gris)),
+        ]),
+      ),
     );
   }
 

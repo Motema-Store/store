@@ -35,6 +35,12 @@
 - [x] Accueil : utilise les campagnes actives ; repli sur les anciens rangs manuels s’il n’y en a pas.
 - [x] Paiements désactivés : toutes les demandes sont gratuites pour l’instant.
 
+## Téléchargements et installations
+- [x] Registre local des applications téléchargées depuis Motema Store ; la liste « installées » filtre les APK du téléphone.
+- [x] Badge animé sur l’onglet « À moi » avec le nombre de téléchargements en cours.
+- [x] Section « Téléchargements en cours » dans Mes applications, avec % et statut pour chaque application.
+- [x] Vérifié : une application suspendue disparaît de l’accueil, de la recherche et de la fiche ; le billet de téléchargement renvoie 410.
+
 ## À faire
 - [x] Fiche application : logo, nom et cœur à gauche, petit bouton Installer rond à droite ; aperçus puis vidéo puis description ; informations techniques tout en bas, petites et repliées avec Voir plus / Voir moins.
 - [x] Console développeur : enregistrer l'application et sa première version en une seule validation, puis gérer les versions suivantes.

@@ -20,7 +20,7 @@ export class DownloadService {
     if (v.statut !== 'PUBLIEE') {
       throw new ApiError(410, 'APP_SUSPENDED', 'Version retirée', 'Cette version n’est plus servie.');
     }
-    if (v.app_statut === 'SUSPENDUE') {
+    if (v.app_statut !== 'PUBLIEE') {
       throw new ApiError(410, 'APP_SUSPENDED', 'Application retirée', 'Cette application a été retirée du catalogue.');
     }
     const artefacts = await query(`select * from artefact where version_id = $1 order by cree_le`, [versionId]);

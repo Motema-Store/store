@@ -15,6 +15,8 @@ import '../widgets/bandeau_hors_ligne.dart';
 import '../cache_local.dart';
 import '../reseau.dart';
 import '../installation.dart';
+import '../registre_installations.dart';
+import '../telechargements.dart';
 import 'connexion.dart';
 import '../widgets/squelette.dart';
 
@@ -41,6 +43,9 @@ class _FicheState extends State<Fiche> with WidgetsBindingObserver {
   bool _autorisationRequise = false;
   String? _cheminPaquet;
   String? _packageInstalle;
+  String? _appIdInstalle;
+  String? _nomInstalle;
+  String? _versionNomInstalle;
   int _versionAttendue = 0;
   List<Uint8List>? _repriseMorceaux;
   int _repriseRecus = 0;
@@ -201,6 +206,15 @@ class _FicheState extends State<Fiche> with WidgetsBindingObserver {
     final session = SessionScope.of(context);
     final version = _versions.first;
     final versionId = version['id'] as String;
+    _appIdInstalle = a['id'] as String;
+    _nomInstalle = a['nom'] as String;
+    _versionNomInstalle = version['versionNom'] as String?;
+    Telechargements.instance.demarrer(
+      applicationId: _appIdInstalle!,
+      nom: _nomInstalle!,
+      slug: widget.slug,
+      total: (a['tailleOctets'] as num?)?.toInt() ?? 0,
+    );
     setState(() {
       _telechargement = true;
       _recus = 0;
@@ -236,9 +250,10 @@ class _FicheState extends State<Fiche> with WidgetsBindingObserver {
         morceaux.add(morceau is Uint8List ? morceau : Uint8List.fromList(morceau));
         recus += morceau.length;
         final p = _total == 0 ? 0 : (recus * 100 ~/ _total);
-        if (p != dernier && mounted) {
+        if (p != dernier) {
           dernier = p;
-          setState(() => _recus = recus);
+          Telechargements.instance.progresser(_appIdInstalle!, recus, _total);
+          if (mounted) setState(() => _recus = recus);
         }
       }
       final octets = Uint8List(recus);
@@ -254,13 +269,18 @@ class _FicheState extends State<Fiche> with WidgetsBindingObserver {
         _repriseRecus = 0;
         throw ApiException(422, 'L’empreinte du paquet ne correspond pas.');
       }
+      Telechargements.instance.changerStatut(_appIdInstalle!, 'Vérification');
       final chemin = await Installation.sauver('${a['nom']}-$versionId', octets);
       try {
         final appareil = await session.appareil();
         await session.api.enregistrerTelechargement(versionId, appareil, octets.length);
       } catch (_) {}
-      if (!mounted) return;
+      if (!mounted) {
+        if (_appIdInstalle != null) Telechargements.instance.terminer(_appIdInstalle!);
+        return;
+      }
       if (chemin == null) {
+        Telechargements.instance.terminer(_appIdInstalle!);
         setState(() {
           _telechargement = false;
           _recus = octets.length;
@@ -288,6 +308,7 @@ class _FicheState extends State<Fiche> with WidgetsBindingObserver {
         _repriseUrl = urlPaquet;
         _repriseVersion = versionId;
       }
+      if (_appIdInstalle != null) Telechargements.instance.terminer(_appIdInstalle!);
       if (!mounted) return;
       setState(() => _telechargement = false);
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
@@ -298,6 +319,7 @@ class _FicheState extends State<Fiche> with WidgetsBindingObserver {
         _repriseUrl = urlPaquet;
         _repriseVersion = versionId;
       }
+      if (_appIdInstalle != null) Telechargements.instance.terminer(_appIdInstalle!);
       if (!mounted) return;
       setState(() => _telechargement = false);
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
@@ -318,6 +340,7 @@ class _FicheState extends State<Fiche> with WidgetsBindingObserver {
     final peut = await Installation.peutInstaller();
     if (!mounted) return;
     if (!peut) {
+      if (_appIdInstalle != null) Telechargements.instance.changerStatut(_appIdInstalle!, 'Autorisation');
       setState(() => _autorisationRequise = true);
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
         content: Text('Autorisez Motema Store à installer des applications.'),
@@ -325,6 +348,7 @@ class _FicheState extends State<Fiche> with WidgetsBindingObserver {
       await Installation.autoriserInstallation();
       return;
     }
+    if (_appIdInstalle != null) Telechargements.instance.changerStatut(_appIdInstalle!, 'Installation');
     final ok = await Installation.install(chemin);
     if (!mounted) return;
     setState(() {
@@ -336,6 +360,7 @@ class _FicheState extends State<Fiche> with WidgetsBindingObserver {
         content: Text('Ouverture du programme d’installation Android…'),
       ));
     } else {
+      if (_appIdInstalle != null) Telechargements.instance.terminer(_appIdInstalle!);
       final detail = Installation.derniereErreur;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text(detail == null || detail.isEmpty
@@ -361,6 +386,17 @@ class _FicheState extends State<Fiche> with WidgetsBindingObserver {
     if (!mounted) return;
     if (version > 0 && (_versionAttendue == 0 || version >= _versionAttendue)) {
       HapticFeedback.mediumImpact();
+      if (_packageInstalle != null) {
+        await RegistreInstallations.enregistrer(
+          packageName: _packageInstalle!,
+          nom: _nomInstalle ?? widget.slug,
+          slug: widget.slug,
+          versionNom: _versionNomInstalle ?? '',
+          versionCode: version,
+        );
+      }
+      if (_appIdInstalle != null) Telechargements.instance.terminer(_appIdInstalle!);
+      if (!mounted) return;
       setState(() {
         _installationLancee = false;
         _installee = true;
@@ -380,6 +416,9 @@ class _FicheState extends State<Fiche> with WidgetsBindingObserver {
           },
         ),
       ));
+    } else {
+      if (_appIdInstalle != null) Telechargements.instance.terminer(_appIdInstalle!);
+      if (mounted) setState(() => _installationLancee = false);
     }
   }
 
