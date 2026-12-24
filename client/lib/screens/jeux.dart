@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../navigation.dart';
 
 import '../main.dart';
 import '../theme.dart';
@@ -7,10 +8,6 @@ import 'fiche.dart';
 import '../widgets/squelette.dart';
 import '../widgets/carrousel_promos.dart';
 import '../widgets/barre_navigation.dart';
-import 'accueil.dart';
-import 'mes_applis.dart';
-import 'profil.dart';
-import 'connexion.dart';
 
 class Jeux extends StatefulWidget {
   const Jeux({super.key});
@@ -48,18 +45,7 @@ class _JeuxState extends State<Jeux> {
     }
   }
 
-  void _aller(int i) {
-    final session = SessionScope.of(context);
-    if (i == 0) {
-      Navigator.of(context).pushAndRemoveUntil(MaterialPageRoute(builder: (_) => const Accueil()), (r) => true);
-    } else if (i == 2) {
-      if (!session.connecte) { Navigator.of(context).push(MaterialPageRoute(builder: (_) => const Connexion())); return; }
-      Navigator.of(context).pushAndRemoveUntil(MaterialPageRoute(builder: (_) => const MesApplis()), (r) => true);
-    } else if (i == 3) {
-      if (!session.connecte) { Navigator.of(context).push(MaterialPageRoute(builder: (_) => const Connexion())); return; }
-      Navigator.of(context).pushAndRemoveUntil(MaterialPageRoute(builder: (_) => const Profil()), (r) => true);
-    }
-  }
+  void _aller(int i) => allerOnglet(context, i);
 
   @override
   Widget build(BuildContext context) {
@@ -67,7 +53,7 @@ class _JeuxState extends State<Jeux> {
     final texte = sombre ? Encre.texteSombre : Encre.nuit;
     return Scaffold(
       extendBody: true,
-      bottomNavigationBar: BarreNavigation(index: 1, onSelected: _aller),
+      bottomNavigationBar: BarreNavigation(index: 0, onSelected: _aller),
       appBar: AppBar(title: const Text('Jeux')),
       body: _erreur != null
           ? Center(

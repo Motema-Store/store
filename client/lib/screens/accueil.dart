@@ -1,23 +1,23 @@
 import 'package:flutter/material.dart';
+
 import '../api.dart';
 import '../main.dart';
 import '../theme.dart';
-import '../widgets/marque.dart';
-import '../widgets/image_api.dart';
-import '../widgets/carrousel_promos.dart';
 import '../widgets/barre_navigation.dart';
 import '../widgets/bandeau_hors_ligne.dart';
-import '../cache_local.dart';
-import '../reseau.dart';
-import 'jeux.dart';
-import 'recherche.dart';
-import 'connexion.dart';
-import 'fiche.dart';
-import 'profil.dart';
-import 'mes_applis.dart';
-import 'notifications.dart';
+import '../widgets/carrousel_promos.dart';
+import '../widgets/marque.dart';
 import '../widgets/squelette.dart';
+import '../widgets/app_case.dart';
+import '../cache_local.dart';
+import '../navigation.dart';
+import 'categories.dart';
+import 'connexion.dart';
+import 'notifications.dart';
+import 'profil.dart';
+import 'section_liste.dart';
 
+/// Page d'accueil : vitrine éditorialisée, organisée en sections autonomes.
 class Accueil extends StatefulWidget {
   const Accueil({super.key});
   @override
@@ -25,16 +25,12 @@ class Accueil extends StatefulWidget {
 }
 
 class _AccueilState extends State<Accueil> {
-  List<Map<String, dynamic>>? _sections;
-  List<Map<String, dynamic>> _promotions = [];
-  List<Map<String, dynamic>> _recommandes = [];
-  String _raisonRecommandation = 'D’après vos favoris';
+  Map<String, dynamic>? _donnees;
   String? _erreur;
 
   @override
   void initState() {
     super.initState();
-    // Après la première image : dependOnInheritedWidget est interdit avant.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _charger();
     });
@@ -45,20 +41,12 @@ class _AccueilState extends State<Accueil> {
       final session = SessionScope.of(context);
       final s = await session.api.accueil();
       await CacheLocal.accueil(s);
-      setState(() {
-        _sections = (s['sections'] as List).cast<Map<String, dynamic>>();
-        _promotions = ((s['promotions'] as List?) ?? const []).cast<Map<String, dynamic>>();
-        _erreur = null;
-      });
-      if (session.connecte) _chargerRecommandations(session.api);
+      if (mounted) setState(() { _donnees = s; _erreur = null; });
     } on ApiException catch (e) {
       final cache = await CacheLocal.lireAccueil();
+      if (!mounted) return;
       if (cache != null) {
-        setState(() {
-          _sections = (cache['sections'] as List).cast<Map<String, dynamic>>();
-          _promotions = ((cache['promotions'] as List?) ?? const []).cast<Map<String, dynamic>>();
-          _erreur = null;
-        });
+        setState(() { _donnees = cache; _erreur = null; });
       } else {
         setState(() => _erreur = e.code == 'HORS_LIGNE'
             ? 'Catalogue indisponible hors ligne. Reconnectez-vous pour le charger.'
@@ -66,12 +54,9 @@ class _AccueilState extends State<Accueil> {
       }
     } catch (_) {
       final cache = await CacheLocal.lireAccueil();
+      if (!mounted) return;
       if (cache != null) {
-        setState(() {
-          _sections = (cache['sections'] as List).cast<Map<String, dynamic>>();
-          _promotions = ((cache['promotions'] as List?) ?? const []).cast<Map<String, dynamic>>();
-          _erreur = null;
-        });
+        setState(() { _donnees = cache; _erreur = null; });
       } else {
         setState(() => _erreur =
             'Catalogue indisponible. Vérifiez votre connexion, puis réessayez.');
@@ -79,446 +64,497 @@ class _AccueilState extends State<Accueil> {
     }
   }
 
-  Future<void> _chargerRecommandations(Api api) async {
-    try {
-      final favoris = await api.favoris();
-      if (favoris.isEmpty) return;
-      final tags = (favoris.first['tags'] as List?) ?? const [];
-      final rubrique = favoris.first['rubrique'] as String?;
-      final apps = tags.isNotEmpty
-          ? await api.rechercher(tags.first as String)
-          : (rubrique == null ? <Map<String, dynamic>>[] : await api.applications(rubrique: rubrique));
-      if (apps.isEmpty) return;
-      final ids = favoris.map((f) => f['id']).toSet();
-      final liste = apps.where((a) => !ids.contains(a['id'])).take(6).toList();
-      final reference = favoris.first['nom'] as String? ?? 'vos favoris';
-      final raison = tags.isNotEmpty
-          ? 'Parce que « $reference » parle de #${tags.first}'
-          : 'Parce que vous avez ajouté « $reference » aux favoris';
-      if (mounted) {
-        setState(() {
-          _recommandes = liste;
-          _raisonRecommandation = raison;
-        });
-      }
-    } catch (_) {
-      // Les recommandations sont un confort : jamais bloquantes.
+  List<Map<String, dynamic>> get _sections =>
+      ((_donnees?['sections'] as List?) ?? const []).cast<Map<String, dynamic>>();
+
+  Map<String, dynamic>? _sectionDeType(String type) {
+    for (final s in _sections) {
+      if (s['type'] == type) return s;
     }
+    return null;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final session = SessionScope.of(context);
+    final promotions =
+        ((_donnees?['promotions'] as List?) ?? const []).cast<Map<String, dynamic>>();
+    final categories =
+        ((_donnees?['categories'] as List?) ?? const []).cast<Map<String, dynamic>>();
+
+    return Scaffold(
+      bottomNavigationBar: BarreNavigation(index: 1, onSelected: (i) => allerOnglet(context, i)),
+      body: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 1200),
+            child: RefreshIndicator(
+              onRefresh: _charger,
+              child: ListView(
+                padding: EdgeInsets.zero,
+                children: [
+                  _entete(context, session),
+                  const SizedBox(height: 6),
+                  _chips(context, categories),
+                  BandeauHorsLigne(onRetry: () => session.api.verifierConnexion()),
+                  if (promotions.isNotEmpty) ...[
+                    const SizedBox(height: 4),
+                    Padding(
+                      padding: const EdgeInsets.only(left: 24),
+                      child: CarrouselPromos(
+                          api: session.api,
+                          titre: 'Sélection du moment',
+                          promotions: promotions.take(5).toList()),
+                    ),
+                  ],
+                  if (_erreur != null)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(24, 32, 24, 0),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(_erreur!, style: corps(12.5, couleur: Encre.echec)),
+                        const SizedBox(height: 8),
+                        TextButton(
+                          onPressed: _charger,
+                          style: TextButton.styleFrom(padding: EdgeInsets.zero),
+                          child: Text('Réessayer', style: corps(12.5, poids: FontWeight.w500)),
+                        ),
+                      ]),
+                    )
+                  else if (_donnees == null)
+                    const Padding(
+                      padding: EdgeInsets.only(top: 16),
+                      child: SqueletteListe(lignes: 6, padding: EdgeInsets.symmetric(horizontal: 24)),
+                    )
+                  else
+                    ..._sections
+                        .where((s) =>
+                            ((s['elements'] as List?)?.isNotEmpty ?? false) &&
+                            s['type'] != 'SPONSORISE')
+                        .map((s) => _section(context, s)),
+                  const SizedBox(height: 28),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  // ------------------------------------------------------------------ en-tête
+  Widget _entete(BuildContext context, dynamic session) {
+    final sombre = Theme.of(context).brightness == Brightness.dark;
+    final texte = sombre ? Encre.texteSombre : Encre.nuit;
+    final connecte = session.connecte as bool;
+    final nom = (session.utilisateur?['nom'] as String?) ?? '';
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(24, 8, 16, 0),
+      child: Row(
+        children: [
+          const Marque('motema', taille: 30, rayon: 15),
+          const SizedBox(width: 8),
+          Text('Motema Store', style: titre(17, couleur: texte, poids: FontWeight.w600)),
+          const Spacer(),
+          IconButton(
+            tooltip: 'Notifications',
+            icon: const Icon(Icons.notifications_none_rounded, size: 23),
+            onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const Notifications())),
+          ),
+          InkWell(
+            customBorder: const CircleBorder(),
+            onTap: () {
+              if (!connecte) {
+                Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const Connexion()));
+              } else {
+                Navigator.of(context)
+                    .push(MaterialPageRoute(builder: (_) => const Profil()));
+              }
+            },
+            child: CircleAvatar(
+              radius: 16,
+              backgroundColor: sombre ? const Color(0xFF1B2940) : const Color(0xFFE3EAF7),
+              child: connecte && nom.isNotEmpty
+                  ? Text(nom.characters.first.toUpperCase(),
+                      style: corps(13, poids: FontWeight.w600, couleur: texte))
+                  : Icon(Icons.person_outline_rounded, size: 19, color: texte),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ------------------------------------------------------------------ chips
+  Widget _chips(BuildContext context, List<Map<String, dynamic>> categories) {
+    final sombre = Theme.of(context).brightness == Brightness.dark;
+    final texte = sombre ? Encre.texteSombre : Encre.nuit;
+    final fond = sombre ? const Color(0xFF1B2434) : const Color(0xFFF0F3F8);
+
+    Widget chip(String libelle, IconData icone, VoidCallback onTap) => Padding(
+          padding: const EdgeInsets.only(right: 8),
+          child: Material(
+            color: fond,
+            borderRadius: BorderRadius.circular(22),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(22),
+              onTap: onTap,
+              child: Container(
+                height: 40,
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  Icon(icone, size: 17, color: texte),
+                  const SizedBox(width: 8),
+                  Text(libelle, style: corps(12.5, poids: FontWeight.w500, couleur: texte)),
+                ]),
+              ),
+            ),
+          ),
+        );
+
+    final classement = _sectionDeType('CLASSEMENT');
+    final nouveautes = _sectionDeType('NOUVEAU');
+
+    return SizedBox(
+      height: 46,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.only(left: 24, right: 16, top: 3, bottom: 3),
+        children: [
+          if (classement != null)
+            chip('Meilleurs classements', Icons.emoji_events_outlined, () {
+              Navigator.of(context).push(MaterialPageRoute(
+                builder: (_) => SectionListe(
+                  titre: 'Meilleurs classements',
+                  elements: (classement['elements'] as List).cast<Map<String, dynamic>>(),
+                  avecRang: true,
+                ),
+              ));
+            }),
+          chip('Catégories', Icons.category_outlined, () {
+            Navigator.of(context).push(MaterialPageRoute(
+                builder: (_) => CategoriesPage(categories: categories)));
+          }),
+          if (nouveautes != null)
+            chip('Nouveautés', Icons.auto_awesome_outlined, () {
+              Navigator.of(context).push(MaterialPageRoute(
+                builder: (_) => SectionListe(
+                  titre: 'Nouveautés',
+                  elements: (nouveautes['elements'] as List).cast<Map<String, dynamic>>(),
+                ),
+              ));
+            }),
+        ],
+      ),
+    );
+  }
+
+  // ------------------------------------------------------------------ sections
+  Widget _section(BuildContext context, Map<String, dynamic> s) {
+    final elements = (s['elements'] as List).cast<Map<String, dynamic>>();
+    final type = s['type'] as String? ?? '';
+    switch (type) {
+      case 'CATEGORIES':
+        return _BlocCategories(categories: elements);
+      case 'CLASSEMENT':
+        return _SectionClassement(titre: s['titre'] as String? ?? '', elements: elements);
+      default:
+        return _SectionGrille(
+          titre: s['titre'] as String? ?? '',
+          elements: elements,
+          sponsorise: type == 'SPONSORISE',
+        );
+    }
+  }
+}
+
+// -------------------------------------------------------------- section grille
+class _SectionGrille extends StatelessWidget {
+  const _SectionGrille({
+    required this.titre,
+    required this.elements,
+    this.sponsorise = false,
+  });
+
+  final String titre;
+  final List<Map<String, dynamic>> elements;
+  final bool sponsorise;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _TeteSection(
+          libelle: titre,
+          badge: sponsorise ? 'Sponsorisé' : null,
+          onVoirTout: () => Navigator.of(context).push(MaterialPageRoute(
+            builder: (_) => SectionListe(titre: titre, elements: elements, sponsorise: sponsorise),
+          )),
+        ),
+        Padding(
+          padding: const EdgeInsets.only(left: 24),
+          child: _CarrouselApps(elements: elements, sponsorise: sponsorise),
+        ),
+      ],
+    );
+  }
+}
+
+// ----------------------------------------------------------- section classement
+class _SectionClassement extends StatefulWidget {
+  const _SectionClassement({required this.titre, required this.elements});
+  final String titre;
+  final List<Map<String, dynamic>> elements;
+
+  @override
+  State<_SectionClassement> createState() => _SectionClassementState();
+}
+
+class _SectionClassementState extends State<_SectionClassement> {
+  bool _nouveautes = false;
+
+  List<Map<String, dynamic>> get _tries {
+    final liste = [...widget.elements];
+    if (_nouveautes) {
+      liste.sort((a, b) => ((b['misAJourLe'] ?? '') as String)
+          .compareTo((a['misAJourLe'] ?? '') as String));
+    }
+    return liste;
   }
 
   @override
   Widget build(BuildContext context) {
     final sombre = Theme.of(context).brightness == Brightness.dark;
     final texte = sombre ? Encre.texteSombre : Encre.nuit;
-    final session = SessionScope.of(context);
-    final nom = (session.utilisateur?['nom'] as String?)?.split(' ').first;
-    final heure = DateTime.now().hour;
-    final moment = heure < 12 ? 'Bonjour' : (heure < 18 ? 'Bon après-midi' : 'Bonsoir');
-
-    void connexion() {
-      Navigator.of(context).push(
-          MaterialPageRoute(builder: (_) => const Connexion()));
-    }
-
-    void aller(int i) {
-      if (i == 2 || i == 3) {
-        if (!session.connecte) { connexion(); return; }
-      }
-      if (i == 3 && !Reseau.enLigne.value) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('Le profil nécessite une connexion.'),
-        ));
-        return;
-      }
-      if (i == 1) {
-        Navigator.of(context).push(MaterialPageRoute(builder: (_) => const Jeux()));
-      } else if (i == 2) {
-        Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MesApplis()));
-      } else if (i == 3) {
-        Navigator.of(context).push(MaterialPageRoute(builder: (_) => const Profil()));
-      }
-    }
-
-    return LayoutBuilder(builder: (context, contraintes) {
-      // Les rangées occupent toute la largeur utile : sur grand écran, les
-      // cartes s'élargissent au lieu de laisser un vide à droite.
-      final largeurUtile =
-          (contraintes.maxWidth > 1200 ? 1200.0 : contraintes.maxWidth) - 48;
-
-      final entete = Padding(
-        padding: const EdgeInsets.only(right: 24),
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(moment.toUpperCase(), style: etichete.copyWith(color: Encre.gris)),
-                const SizedBox(height: 4),
-                Text(nom == null ? moment : '$moment, $nom',
-                    style: titre(26, couleur: texte)),
-              ]),
-            ),
-            if (session.connecte)
-              IconButton(
-                tooltip: 'Notifications',
-                icon: const Icon(Icons.notifications_none, size: 22),
-                onPressed: () => Navigator.of(context).push(
-                    MaterialPageRoute(builder: (_) => const Notifications())),
-              )
-            else
-              TextButton(
-                onPressed: connexion,
-                child: Text('Se connecter',
-                    style: corps(12, poids: FontWeight.w500, couleur: texte)),
-              ),
-            const SizedBox(width: 4),
-            const Marque('motema', taille: 34, rayon: 17),
-          ],
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _TeteSection(
+          libelle: widget.titre,
+          onVoirTout: () => Navigator.of(context).push(MaterialPageRoute(
+            builder: (_) => SectionListe(
+                titre: widget.titre, elements: widget.elements, avecRang: true),
+          )),
         ),
-      );
+        Padding(
+          padding: const EdgeInsets.only(left: 24, bottom: 6),
+          child: Row(children: [
+            _Filtre(
+              libelle: 'Top gratuit',
+              actif: !_nouveautes,
+              onTap: () => setState(() => _nouveautes = false),
+              texte: texte,
+            ),
+            const SizedBox(width: 8),
+            _Filtre(
+              libelle: 'Top nouveautés',
+              actif: _nouveautes,
+              onTap: () => setState(() => _nouveautes = true),
+              texte: texte,
+            ),
+          ]),
+        ),
+        Padding(
+          padding: const EdgeInsets.only(left: 24),
+          child: _CarrouselApps(elements: _tries, avecRang: true),
+        ),
+      ],
+    );
+  }
+}
 
-      final recherche = Padding(
-        padding: const EdgeInsets.only(right: 24),
-        child: GestureDetector(
-          onTap: () {
-            if (!Reseau.enLigne.value) {
-              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-                content: Text('La recherche nécessite une connexion.'),
-              ));
-              return;
-            }
-            Navigator.of(context)
-                .push(MaterialPageRoute(builder: (_) => const Recherche()));
-          },
-          child: Container(
-            height: 38,
-            padding: const EdgeInsets.symmetric(horizontal: 10),
+class _Filtre extends StatelessWidget {
+  const _Filtre({required this.libelle, required this.actif, required this.onTap, required this.texte});
+  final String libelle;
+  final bool actif;
+  final VoidCallback onTap;
+  final Color texte;
+
+  @override
+  Widget build(BuildContext context) {
+    final sombre = Theme.of(context).brightness == Brightness.dark;
+    return Material(
+      color: actif
+          ? (sombre ? const Color(0xFFEAF1FF) : Encre.nuit)
+          : (sombre ? const Color(0xFF1B2434) : const Color(0xFFF0F3F8)),
+      borderRadius: BorderRadius.circular(18),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+          child: Text(libelle,
+              style: corps(11.5,
+                  poids: FontWeight.w500,
+                  couleur: actif ? (sombre ? Encre.nuit : Colors.white) : texte)),
+        ),
+      ),
+    );
+  }
+}
+
+// ------------------------------------------------------------------ titre section
+class _TeteSection extends StatelessWidget {
+  const _TeteSection({required this.libelle, this.onVoirTout, this.badge});
+  final String libelle;
+  final VoidCallback? onVoirTout;
+  final String? badge;
+
+  @override
+  Widget build(BuildContext context) {
+    final sombre = Theme.of(context).brightness == Brightness.dark;
+    final texte = sombre ? Encre.texteSombre : Encre.nuit;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(24, 18, 12, 8),
+      child: Row(children: [
+        Expanded(
+          child: Text(libelle,
+              maxLines: 1, overflow: TextOverflow.ellipsis, style: titre(20, couleur: texte)),
+        ),
+        if (badge != null) ...[
+          const SizedBox(width: 8),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
             decoration: BoxDecoration(
-              color: sombre ? Encre.papierSombre : Colors.white,
-              border: Border.all(color: Encre.trait),
-              borderRadius: BorderRadius.circular(19),
-              boxShadow: sombre ? null : Encre.ombreDouce,
+              color: sombre ? const Color(0xFF1B2434) : const Color(0xFFF0F3F8),
+              borderRadius: BorderRadius.circular(8),
             ),
-            child: Row(children: [
-              const Icon(Icons.search, size: 16, color: Encre.gris),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text('Rechercher une application, un jeu',
-                    maxLines: 1, overflow: TextOverflow.ellipsis,
-                    style: corps(12.5, couleur: Encre.gris)),
-              ),
-            ]),
+            child: Text(badge!, style: corps(10.5, couleur: Encre.gris, poids: FontWeight.w500)),
           ),
-        ),
-      );
+        ],
+        if (onVoirTout != null)
+          IconButton(
+            tooltip: 'Tout voir',
+            visualDensity: VisualDensity.compact,
+            icon: const Icon(Icons.arrow_forward_rounded, size: 19),
+            onPressed: onVoirTout,
+          ),
+      ]),
+    );
+  }
+}
 
-      final liste = RefreshIndicator(
-        onRefresh: _charger,
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(24, 0, 0, 24),
-          children: [
-            if (_promotions.isNotEmpty) ...[
-              CarrouselPromos(api: session.api, promotions: _promotions.take(5).toList()),
-              const SizedBox(height: 12),
-            ],
-            if (_erreur != null)
-              Padding(
-                padding: const EdgeInsets.only(top: 40, right: 24),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(_erreur!, style: corps(12.5, couleur: Encre.echec)),
-                  const SizedBox(height: 8),
-                  TextButton(
-                    onPressed: () => _charger(),
-                    style: TextButton.styleFrom(padding: EdgeInsets.zero),
-                    child: Text('Réessayer', style: corps(12.5, poids: FontWeight.w500)),
-                  ),
-                ]),
-              )
-            else if (_sections == null)
-              const Padding(
-                padding: EdgeInsets.only(top: 16),
-                child: SqueletteListe(lignes: 6, padding: EdgeInsets.symmetric(horizontal: 24)),
-              )
-            else ...[
-              if (_recommandes.isNotEmpty) ...[
-                Padding(
-                  padding: const EdgeInsets.only(top: 14, bottom: 6, right: 24),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text('Recommandé pour vous', style: titre(20, couleur: texte)),
-                      Flexible(
-                        child: Text(_raisonRecommandation,
-                            maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.right,
-                            style: corps(11, couleur: Encre.gris)),
-                      ),
-                    ],
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.only(right: 24),
-                  child: SizedBox(
-                    height: 132,
-                    child: _Rangee(
-                      nombre: _recommandes.length,
-                      largeurUtile: largeurUtile,
-                      constructeur: (i, largeur) =>
-                          _Carte(app: _recommandes[i], largeur: largeur),
-                    ),
-                  ),
-                ),
-              ],
-              ..._sections!.asMap().entries.expand((entree) {
-                final i = entree.key;
-                final section = entree.value;
-                final reste = _promotions.skip(5).toList();
-                final debut = i * 2;
-                final paquet = debut < reste.length ? reste.sublist(debut, (debut + 2).clamp(0, reste.length)) : <Map<String, dynamic>>[];
-                return [
-                    if (i > 0 && i % 2 == 0 && paquet.isNotEmpty) ...[
-                      const SizedBox(height: 8),
-                      CarrouselPromos(
-                        api: session.api, promotions: paquet, titre: 'Sponsorisé · À découvrir',
-                      ),
-                      const SizedBox(height: 8),
-                    ],
-                    Padding(
-                      padding: const EdgeInsets.only(top: 14, bottom: 6, right: 24),
+// -------------------------------------------------------- carrousel deux colonnes
+class _CarrouselApps extends StatefulWidget {
+  const _CarrouselApps({required this.elements, this.avecRang = false, this.sponsorise = false});
+  final List<Map<String, dynamic>> elements;
+  final bool avecRang;
+  final bool sponsorise;
+
+  @override
+  State<_CarrouselApps> createState() => _CarrouselAppsState();
+}
+
+class _CarrouselAppsState extends State<_CarrouselApps> {
+  final PageController _controleur = PageController(viewportFraction: .96);
+
+  @override
+  void dispose() {
+    _controleur.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(builder: (context, c) {
+      final large = c.maxWidth >= 880;
+      final colonnes = large ? 4 : 2;
+      final lignes = large ? 2 : 3;
+      final parPage = colonnes * lignes;
+      final total = widget.elements.length;
+      final pages = (total + parPage - 1) ~/ parPage;
+      // Une section courte ne garde pas de rangées vides : la hauteur suit
+      // le nombre réellement nécessaire.
+      final rangeesUtiles = (total / colonnes).ceil();
+      final lignesEffectives = rangeesUtiles < lignes ? rangeesUtiles : lignes;
+      final hauteur = lignesEffectives * 86.0;
+
+      return SizedBox(
+        height: hauteur,
+        child: PageView.builder(
+          controller: _controleur,
+          physics: pages > 1
+              ? const BouncingScrollPhysics()
+              : const NeverScrollableScrollPhysics(),
+          itemCount: pages,
+          itemBuilder: (context, page) {
+            final debut = page * parPage;
+            return Padding(
+              padding: const EdgeInsets.only(right: 10),
+              child: Column(
+                children: [
+                  for (var l = 0; l < lignesEffectives; l++)
+                    Expanded(
                       child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text(section['titre'] as String, style: titre(20, couleur: texte)),
-                          if (section['explication'] != null)
-                            Text(section['explication'] as String,
-                                style: corps(11, couleur: Encre.gris)),
+                          for (var k = 0; k < colonnes; k++)
+                            Expanded(
+                              child: Builder(builder: (_) {
+                                final i = debut + l * colonnes + k;
+                                if (i >= total) return const SizedBox.shrink();
+                                final app = widget.elements[i];
+                                return Padding(
+                                  padding: EdgeInsets.only(right: k == colonnes - 1 ? 0 : 14),
+                                  child: AppCase(
+                                    app: app,
+                                    rang: widget.avecRang
+                                        ? ((app['rang'] ?? i + 1) as num?)?.toInt()
+                                        : null,
+                                    sponsorise: widget.sponsorise,
+                                  ),
+                                );
+                              }),
+                            ),
                         ],
                       ),
                     ),
-                    Padding(
-                      padding: const EdgeInsets.only(right: 24),
-                      child: SizedBox(
-                        height: 132,
-                        child: _Rangee(
-                          nombre: (section['elements'] as List).length +
-                              (section['publicite'] != null ? 1 : 0),
-                          largeurUtile: largeurUtile,
-                          constructeur: (i, largeur) {
-                            final elements = section['elements'] as List;
-                            if (i < elements.length) {
-                              return _Carte(
-                                  app: elements[i] as Map<String, dynamic>, largeur: largeur);
-                            }
-                            return _CartePub(
-                              app: section['publicite'] as Map<String, dynamic>,
-                              largeur: largeur,
-                            );
-                          },
-                        ),
-                      ),
-                    ),
-                  ];
-                }),
-            ],
-          ],
+                ],
+              ),
+            );
+          },
         ),
-      );
-
-      final contenu = Column(children: [
-        entete,
-        const SizedBox(height: 12),
-        recherche,
-        BandeauHorsLigne(onRetry: () => session.api.verifierConnexion()),
-        const SizedBox(height: 10),
-        Expanded(child: liste),
-      ]);
-
-      final centre = Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 1200),
-          child: contenu,
-        ),
-      );
-
-      return Scaffold(
-        extendBody: true,
-        bottomNavigationBar: BarreNavigation(index: 0, onSelected: aller),
-        body: SafeArea(child: centre),
       );
     });
   }
 }
 
-/// Rangée de cartes : si tout tient, les cartes s'élargissent pour occuper la
-/// largeur ; sinon la rangée défile horizontalement.
-class _Rangee extends StatelessWidget {
-  const _Rangee({
-    required this.nombre,
-    required this.largeurUtile,
-    required this.constructeur,
-  });
-
-  final int nombre;
-  final double largeurUtile;
-  final Widget Function(int index, double largeur) constructeur;
-
-  @override
-  Widget build(BuildContext context) {
-    const ecart = 14.0;
-    if (nombre == 0) return const SizedBox.shrink();
-    final colonnes = ((largeurUtile + ecart) / (132 + ecart)).floor().clamp(1, 8);
-    if (nombre <= colonnes) {
-      final largeur =
-          ((largeurUtile - ecart * (nombre - 1)) / nombre).clamp(110.0, 172.0);
-      return Row(
-        children: [
-          for (var i = 0; i < nombre; i++)
-            Padding(
-              padding: EdgeInsets.only(left: i == 0 ? 0 : ecart),
-              child: SizedBox(width: largeur, child: constructeur(i, largeur)),
-            ),
-        ],
-      );
-    }
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: Row(
-        children: [
-          for (var i = 0; i < nombre; i++)
-            Padding(
-              padding: EdgeInsets.only(left: i == 0 ? 0 : ecart),
-              child: SizedBox(width: 146, child: constructeur(i, 146)),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-class _CartePub extends StatelessWidget {
-  const _CartePub({required this.app, this.largeur = 124});
-  final Map<String, dynamic> app;
-  final double largeur;
+// -------------------------------------------------------------- bloc catégories
+class _BlocCategories extends StatelessWidget {
+  const _BlocCategories({required this.categories});
+  final List<Map<String, dynamic>> categories;
 
   @override
   Widget build(BuildContext context) {
     final sombre = Theme.of(context).brightness == Brightness.dark;
     final texte = sombre ? Encre.texteSombre : Encre.nuit;
-    return GestureDetector(
-      onTap: () => Navigator.of(context).push(MaterialPageRoute(
-        builder: (_) => Fiche(slug: app['slug'] as String),
-      )),
-      child: SizedBox(
-        width: largeur,
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          SizedBox(
-            width: largeur,
-            height: 112,
-            child: Stack(fit: StackFit.expand, children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(14),
-                child: ImageApi(
-                  api: SessionScope.of(context).api,
-                  chemin: (app['banniereUrl'] as String?) ?? (app['iconeUrl'] as String?),
-                  fit: BoxFit.cover,
-                  repli: ColoredBox(color: Encre.nuit),
-                ),
-              ),
-              Positioned(
-                left: 6, top: 6,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: const Color(0xCC0A1220),
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                  child: const Text('SPONSORISÉ',
-                      style: TextStyle(fontFamily: 'Archivo', fontSize: 8,
-                          fontWeight: FontWeight.w600, color: Colors.white, letterSpacing: .4)),
-                ),
-              ),
-            ]),
-          ),
-          const SizedBox(height: 6),
-          Text(app['nom'] as String? ?? '',
-              maxLines: 1, overflow: TextOverflow.ellipsis,
-              style: corps(11.5, poids: FontWeight.w600, couleur: texte)),
-          Text((app['editeur'] as Map?)?['nomPublic'] as String? ?? '',
-              maxLines: 1, overflow: TextOverflow.ellipsis,
-              style: corps(10, couleur: Encre.gris)),
-        ]),
-      ),
-    );
-  }
-}
-
-class _Carte extends StatefulWidget {
-  const _Carte({required this.app, this.largeur = 124});
-  final Map<String, dynamic> app;
-  final double largeur;
-
-  @override
-  State<_Carte> createState() => _CarteState();
-}
-
-class _CarteState extends State<_Carte> {
-  bool _presse = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final sombre = Theme.of(context).brightness == Brightness.dark;
-    final app = widget.app;
-    return AnimatedScale(
-      scale: _presse ? .97 : 1,
-      duration: Mouvement.rapide,
-      curve: Curves.easeOutCubic,
-      child: GestureDetector(
-        onTapDown: (_) => setState(() => _presse = true),
-        onTapUp: (_) => setState(() => _presse = false),
-        onTapCancel: () => setState(() => _presse = false),
-        onTap: () => Navigator.of(context).push(MaterialPageRoute(
-          builder: (_) => Fiche(slug: app['slug'] as String),
-        )),
-        child: SizedBox(
-          width: widget.largeur,
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            LogoApp(
-              api: SessionScope.of(context).api,
-              nom: app['nom'] as String,
-              url: app['iconeUrl'] as String?,
-              taille: 72,
-              rayon: 16,
-            ),
-            const SizedBox(height: 8),
-            Row(mainAxisSize: MainAxisSize.min, children: [
-              Flexible(
-                child: Text(app['nom'] as String,
-                    maxLines: 1, overflow: TextOverflow.ellipsis,
-                    style: corps(12, poids: FontWeight.w500,
-                        couleur: sombre ? Encre.texteSombre : Encre.nuit)),
-              ),
-              if ((app['editeur'] as Map?)?['verifie'] == true) ...[
-                const SizedBox(width: 4),
-                Icon(Icons.verified, size: 13,
-                    color: sombre ? Encre.azur : Encre.bleu),
-              ],
-            ]),
-            Row(children: [
-              if (((app['note'] as num?) ?? 0) > 0) ...[
-                const Icon(Icons.favorite, size: 11, color: Color(0xFFB83A3A)),
-                const SizedBox(width: 3),
-                Text((app['note'] as num).toStringAsFixed(1).replaceAll('.', ','),
-                    style: corps(10.5, poids: FontWeight.w600, couleur: Encre.gris)),
-                const SizedBox(width: 8),
-              ],
-              Flexible(
-                child: Text(
-                    (app['categorie'] as Map?)?['libelle'] as String? ?? '',
-                    maxLines: 1, overflow: TextOverflow.ellipsis,
-                    style: corps(10.5, couleur: Encre.gris)),
-              ),
-            ]),
-          ]),
+    final visibles = categories.take(8).toList();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _TeteSection(
+          libelle: "Catégories d'applications",
+          onVoirTout: () => Navigator.of(context).push(MaterialPageRoute(
+              builder: (_) => CategoriesPage(categories: categories))),
         ),
-      ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 24),
+          child: GridView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            itemCount: visibles.length,
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 2,
+              mainAxisExtent: 66,
+              crossAxisSpacing: 12,
+              mainAxisSpacing: 10,
+            ),
+            itemBuilder: (context, i) =>
+                CelluleCategorie(categorie: visibles[i], texte: texte),
+          ),
+        ),
+      ],
     );
   }
 }

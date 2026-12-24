@@ -1,10 +1,8 @@
 import 'package:flutter/material.dart';
+import '../navigation.dart';
 import '../main.dart';
 import '../widgets/barre_navigation.dart';
-import 'accueil.dart';
-import 'jeux.dart';
 import 'mes_applis.dart';
-import 'connexion.dart';
 import '../theme.dart';
 import '../widgets/marque.dart';
 import 'secteur.dart';
@@ -57,30 +55,7 @@ class _ProfilState extends State<Profil> {
         ThemeMode.system => 'Système',
       };
 
-  void _aller(int i) {
-    final session = SessionScope.of(context);
-    if (i == 1) {
-      Navigator.of(context).pushAndRemoveUntil(
-          MaterialPageRoute(builder: (_) => const Jeux()), (r) => true);
-    } else if (i == 2) {
-      if (!session.connecte) {
-        Navigator.of(context).push(MaterialPageRoute(builder: (_) => const Connexion()));
-        return;
-      }
-      Navigator.of(context).pushAndRemoveUntil(
-          MaterialPageRoute(builder: (_) => const MesApplis()), (r) => true);
-    } else if (i == 3) {
-      if (!session.connecte) {
-        Navigator.of(context).push(MaterialPageRoute(builder: (_) => const Connexion()));
-        return;
-      }
-      Navigator.of(context).pushAndRemoveUntil(
-          MaterialPageRoute(builder: (_) => const Profil()), (r) => true);
-    } else {
-      Navigator.of(context).pushAndRemoveUntil(
-          MaterialPageRoute(builder: (_) => const Accueil()), (r) => true);
-    }
-  }
+  void _aller(int i) => allerOnglet(context, i);
 
   @override
   Widget build(BuildContext context) {
@@ -91,7 +66,7 @@ class _ProfilState extends State<Profil> {
 
     return Scaffold(
       extendBody: true,
-      bottomNavigationBar: BarreNavigation(index: 2, onSelected: _aller),
+      bottomNavigationBar: BarreNavigation(index: 3, onSelected: _aller),
       appBar: AppBar(title: const Text('Profil')),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(24, 8, 24, 110),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../navigation.dart';
 
 import '../installation.dart';
 import '../installation_model.dart';
@@ -9,10 +10,6 @@ import '../reseau.dart';
 import '../widgets/bandeau_hors_ligne.dart';
 import '../main.dart';
 import '../widgets/barre_navigation.dart';
-import 'accueil.dart';
-import 'jeux.dart';
-import 'profil.dart';
-import 'connexion.dart';
 import '../theme.dart';
 import '../widgets/image_api.dart';
 import 'fiche.dart';
@@ -110,30 +107,7 @@ class _MesApplisState extends State<MesApplis> {
     await _charger();
   }
 
-  void _aller(int i) {
-    final session = SessionScope.of(context);
-    if (i == 1) {
-      Navigator.of(context).pushAndRemoveUntil(
-          MaterialPageRoute(builder: (_) => const Jeux()), (r) => true);
-    } else if (i == 2) {
-      if (!session.connecte) {
-        Navigator.of(context).push(MaterialPageRoute(builder: (_) => const Connexion()));
-        return;
-      }
-      Navigator.of(context).pushAndRemoveUntil(
-          MaterialPageRoute(builder: (_) => const MesApplis()), (r) => true);
-    } else if (i == 3) {
-      if (!session.connecte) {
-        Navigator.of(context).push(MaterialPageRoute(builder: (_) => const Connexion()));
-        return;
-      }
-      Navigator.of(context).pushAndRemoveUntil(
-          MaterialPageRoute(builder: (_) => const Profil()), (r) => true);
-    } else {
-      Navigator.of(context).pushAndRemoveUntil(
-          MaterialPageRoute(builder: (_) => const Accueil()), (r) => true);
-    }
-  }
+  void _aller(int i) => allerOnglet(context, i);
 
   @override
   Widget build(BuildContext context) {
@@ -145,7 +119,7 @@ class _MesApplisState extends State<MesApplis> {
 
     return Scaffold(
       extendBody: true,
-      bottomNavigationBar: BarreNavigation(index: 2, onSelected: _aller),
+      bottomNavigationBar: BarreNavigation(index: 3, onSelected: _aller),
       appBar: AppBar(title: const Text('Mes applications')),
       body: Column(children: [
         BandeauHorsLigne(onRetry: () => SessionScope.of(context).api.verifierConnexion()),

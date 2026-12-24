@@ -78,7 +78,7 @@ class _CarrouselPromosState extends State<CarrouselPromos> {
           Text('À la une', style: corps(11, couleur: Encre.gris)),
         ]),
       ),
-      const SizedBox(height: 10),
+      const SizedBox(height: 16),
       SizedBox(
         height: hauteur,
         child: Listener(

@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../navigation.dart';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -7,11 +8,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../api.dart';
 import '../main.dart';
 import '../widgets/barre_navigation.dart';
-import 'accueil.dart';
-import 'jeux.dart';
-import 'mes_applis.dart';
-import 'profil.dart';
-import 'connexion.dart';
 import '../theme.dart';
 import '../widgets/image_api.dart';
 import '../widgets/bandeau_hors_ligne.dart';
@@ -20,7 +16,8 @@ import 'fiche.dart';
 import '../widgets/squelette.dart';
 
 class Recherche extends StatefulWidget {
-  const Recherche({super.key});
+  const Recherche({super.key, this.texteInitial});
+  final String? texteInitial;
   @override
   State<Recherche> createState() => _RechercheState();
 }
@@ -41,6 +38,13 @@ class _RechercheState extends State<Recherche> {
     super.initState();
     _lireRecentes();
     Reseau.enLigne.addListener(_majReseau);
+    final initial = widget.texteInitial;
+    if (initial != null && initial.isNotEmpty) {
+      _champ.text = initial;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _chercher(initial);
+      });
+    }
   }
 
   void _majReseau() {
@@ -141,30 +145,7 @@ class _RechercheState extends State<Recherche> {
     _chercher(terme);
   }
 
-  void _aller(int i) {
-    final session = SessionScope.of(context);
-    if (i == 1) {
-      Navigator.of(context).pushAndRemoveUntil(
-          MaterialPageRoute(builder: (_) => const Jeux()), (r) => true);
-    } else if (i == 2) {
-      if (!session.connecte) {
-        Navigator.of(context).push(MaterialPageRoute(builder: (_) => const Connexion()));
-        return;
-      }
-      Navigator.of(context).pushAndRemoveUntil(
-          MaterialPageRoute(builder: (_) => const MesApplis()), (r) => true);
-    } else if (i == 3) {
-      if (!session.connecte) {
-        Navigator.of(context).push(MaterialPageRoute(builder: (_) => const Connexion()));
-        return;
-      }
-      Navigator.of(context).pushAndRemoveUntil(
-          MaterialPageRoute(builder: (_) => const Profil()), (r) => true);
-    } else {
-      Navigator.of(context).pushAndRemoveUntil(
-          MaterialPageRoute(builder: (_) => const Accueil()), (r) => true);
-    }
-  }
+  void _aller(int i) => allerOnglet(context, i);
 
   @override
   Widget build(BuildContext context) {

@@ -201,70 +201,130 @@ export class CatalogService {
     const colonnes = [promotions.slice(0, parColonne), promotions.slice(parColonne)]
       .filter((c) => c.length > 0);
 
-    const nouveautes = await this.selection([`a.statut = 'PUBLIEE'`], [], 'a.maj_le desc, a.id desc', 6, null);
-    const jeux = await this.selection(
-      [`a.statut = 'PUBLIEE'`, `a.rubrique = 'JEU'`], [], 'a.maj_le desc, a.id desc', 6, null,
-    );
+    // --- Sections de la page d'accueil -------------------------------------
+    // Chaque section est autonome : le client la masque si elle est vide.
+    const remonter = (rows: any[]) => rows.map((r) => this.resume(r));
+
     const populaires = await query(
       `${BASE} where a.statut = 'PUBLIEE'
-       order by (select count(*) from telechargement t join version vv on vv.id = t.version_id
-                 where vv.application_id = a.id) desc, a.maj_le desc limit 6`,
+       order by installations desc, a.maj_le desc limit 12`,
     );
-    const selection = await query(
+    const recommandees = await query(
       `${BASE} where a.statut = 'PUBLIEE'
        order by (select round(avg(note)::numeric, 1) from avis av
                  where av.application_id = a.id and av.parent_id is null and not av.masque) desc nulls last,
-                installations desc, a.maj_le desc limit 6`,
+                installations desc, a.maj_le desc limit 12`,
     );
-    const coupsCoeur = await query(
+    const tendances = await query(
       `${BASE} where a.statut = 'PUBLIEE'
-       order by (select count(*) from favori f where f.application_id = a.id) desc,
-                installations desc, a.maj_le desc limit 6`,
+       order by (select count(*) from telechargement t join version vv on vv.id = t.version_id
+                 where vv.application_id = a.id and t.horodatage > now() - interval '7 days') desc,
+                a.maj_le desc limit 12`,
+    );
+    const tendancesActives = tendances.filter(
+      (r: any) => Number(r.installations ?? 0) > 0,
+    );
+    // Tendances : uniquement ce qui a réellement bougé ces sept derniers jours.
+    const tendancesSept = tendancesActives.length > 0 ? await query(
+      `${BASE} where a.statut = 'PUBLIEE'
+         and exists (select 1 from telechargement t join version vv on vv.id = t.version_id
+           where vv.application_id = a.id and t.horodatage > now() - interval '7 days')
+       order by (select count(*) from telechargement t join version vv on vv.id = t.version_id
+                 where vv.application_id = a.id and t.horodatage > now() - interval '7 days') desc,
+                a.maj_le desc limit 12`,
+    ) : [];
+
+    const productivite = await one<{ id: string }>(
+      `select id from categorie where libelle = 'Productivité' and rubrique = 'APPLICATION' limit 1`,
+    );
+    const appsProductivite = productivite ? await query(
+      `${BASE} where a.statut = 'PUBLIEE' and a.categorie_id = $1
+       order by installations desc, a.maj_le desc limit 12`,
+      [productivite.id],
+    ) : [];
+
+    const jeux = await query(
+      `${BASE} where a.statut = 'PUBLIEE' and a.rubrique = 'JEU'
+       order by installations desc, a.maj_le desc limit 12`,
+    );
+    const nouveautes = await query(
+      `${BASE} where a.statut = 'PUBLIEE' order by a.maj_le desc, a.id desc limit 12`,
     );
 
-    const sections: any[] = [
-      { titre: 'Applications', type: 'EDITORIAL', explication: 'Sélection Motema',
-        elements: selection.map((r) => this.resume(r)) },
-      { titre: 'Coups de cœur', type: 'COUP_DE_COEUR', explication: 'Les plus ajoutés aux favoris',
-        elements: coupsCoeur.map((r) => this.resume(r)) },
-      { titre: 'Jeux', type: 'CATEGORIE' as const, explication: 'À jouer maintenant', elements: jeux.data },
-      { titre: 'Nouveautés', type: 'NOUVEAU' as const, explication: null, elements: nouveautes.data },
-      { titre: 'Populaires cette semaine', type: 'POPULAIRE' as const, explication: null,
-        elements: populaires.map((r) => this.resume(r)) },
-    ];
-
-    // Une publicité glissée par catégorie : on prend la première promotion disponible
-    // qui n'a pas encore été placée dans les colonnes du haut.
-    const cats = await query(
-      `select c.id, c.libelle, count(a.id)::int as n
-         from categorie c join application a on a.categorie_id = c.id
-        where c.rubrique = 'APPLICATION' and a.statut = 'PUBLIEE'
-        group by c.id, c.libelle having count(a.id) > 0
-        order by c.libelle asc limit 4`,
+    // Sélections éditoriales : pilotées depuis l'administration.
+    const selections = await query(
+      `select s.id, s.libelle,
+              (select count(*) from selection_application sa where sa.selection_id = s.id) as n
+         from selection s where s.actif order by s.ordre, s.libelle`,
     );
-    for (const c of cats) {
-      const deja = promotions.map((p) => p.id);
-      const pubCat = await one(
-        `${BASE} where a.statut = 'PUBLIEE' and a.categorie_id = $1
-           and exists (select 1 from sponsoring sp where sp.application_id = a.id
-             and sp.type = 'CATEGORIE' and sp.categorie_id = $1
-             and sp.statut in ('APPROUVE','ACTIF') and sp.debut_le <= now() and sp.fin_le > now())
-         limit 1`,
-        [c.id],
-      );
-      if (!pubCat) continue;
-      const elements = await query(
-        `${BASE} where a.statut = 'PUBLIEE' and a.categorie_id = $1 order by a.maj_le desc limit 6`,
-        [c.id],
-      );
-      const pubResume = this.resume(pubCat);
+    const sections: any[] = [];
+
+    if (recommandees.length > 0) {
+      sections.push({ titre: 'Recommandé pour vous', type: 'RECOMMANDE', explication: null,
+        elements: remonter(recommandees) });
+    }
+    if (appsProductivite.length > 0) {
+      sections.push({ titre: 'Productivité', type: 'CATEGORIE', explication: null,
+        elements: remonter(appsProductivite) });
+    }
+    if (populaires.length > 0) {
+      sections.push({ titre: 'Applications populaires', type: 'POPULAIRE', explication: null,
+        elements: remonter(populaires) });
       sections.push({
-        titre: c.libelle, type: 'CATEGORIE', explication: null,
-        elements: elements.map((r) => this.resume(r)),
-        publicite: pubResume,
+        titre: 'Meilleurs classements', type: 'CLASSEMENT', explication: null,
+        elements: remonter(populaires).slice(0, 10).map((a: any, i: number) => ({ ...a, rang: i + 1 })),
       });
     }
-    return { promotions, colonnes, sections };
+    if (tendancesSept.length > 0) {
+      sections.push({ titre: 'Tendances du moment', type: 'TENDANCE', explication: null,
+        elements: remonter(tendancesSept) });
+    }
+    for (const sel of selections) {
+      const apps = await query(
+        `${BASE} where a.statut = 'PUBLIEE'
+           and a.id in (select application_id from selection_application where selection_id = $1)
+         order by (select ordre from selection_application where selection_id = $1
+                   and application_id = a.id) asc limit 12`,
+        [sel.id],
+      );
+      if (apps.length === 0) continue;
+      sections.push({ titre: sel.libelle, type: 'EDITORIAL', explication: 'Sélection Motema',
+        elements: remonter(apps) });
+    }
+    if (promotions.length > 0) {
+      sections.push({ titre: 'Sponsorisé · Recommandations', type: 'SPONSORISE',
+        explication: null, elements: promotions });
+    }
+    const categories = await query(
+      `select c.id, c.libelle, c.rubrique, c.ordre,
+              count(a.id) filter (where a.statut = 'PUBLIEE')::int as nombre_applications
+         from categorie c left join application a on a.categorie_id = c.id
+        group by c.id, c.libelle, c.rubrique, c.ordre
+       having count(a.id) filter (where a.statut = 'PUBLIEE') > 0
+        order by c.rubrique desc, c.ordre, c.libelle`,
+    );
+    if (categories.length > 0) {
+      sections.push({
+        titre: "Catégories d'applications", type: 'CATEGORIES', explication: null,
+        elements: categories.map((c: any) => ({
+          id: c.id, libelle: c.libelle, rubrique: c.rubrique,
+          nombreApplications: Number(c.nombre_applications),
+        })),
+      });
+    }
+    if (jeux.length > 0) {
+      sections.push({ titre: 'Jeux', type: 'CATEGORIE', explication: 'À jouer maintenant',
+        elements: remonter(jeux) });
+    }
+    if (nouveautes.length > 0) {
+      sections.push({ titre: 'Nouveautés', type: 'NOUVEAU', explication: null,
+        elements: remonter(nouveautes) });
+    }
+
+    return { promotions, colonnes, sections, categories: categories.map((c: any) => ({
+      id: c.id, libelle: c.libelle, rubrique: c.rubrique,
+      nombreApplications: Number(c.nombre_applications),
+    })) };
   }
 
   async rechercher(q: string, f: { rubrique?: string; secteur?: string; cursor?: string; limit?: string }) {

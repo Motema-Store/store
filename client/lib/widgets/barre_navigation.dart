@@ -11,10 +11,11 @@ class _Item {
 }
 
 const _items = [
-  _Item('Accueil', Icons.home_outlined, Icons.home_rounded),
   _Item('Jeux', Icons.sports_esports_outlined, Icons.sports_esports_rounded),
-  _Item('À moi', Icons.download_outlined, Icons.download_rounded),
-  _Item('Profil', Icons.person_outline_rounded, Icons.person_rounded),
+  _Item('Applis', Icons.apps_outlined, Icons.apps_rounded),
+  _Item('Rechercher', Icons.search_outlined, Icons.search_rounded),
+  _Item('Vous', Icons.person_outline_rounded, Icons.person_rounded),
+  _Item('Enfants', Icons.child_care_outlined, Icons.child_care_rounded),
 ];
 
 /// Barre de navigation flottante : capsule sombre, pastille sur l’onglet actif.
@@ -55,7 +56,7 @@ class BarreNavigation extends StatelessWidget {
                   child: _Bouton(
                     item: _items[i],
                     actif: i == index,
-                    telechargements: i == 2 ? Telechargements.instance.nombre : 0,
+                    telechargements: 0,
                     onTap: () => onSelected(i),
                   ),
                 ),
