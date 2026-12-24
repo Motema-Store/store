@@ -185,7 +185,18 @@ export class CatalogService {
        order by a.promotion_rang asc, a.maj_le desc limit 10`,
     );
     const pubs = pubsActives.length > 0 ? pubsActives : pubsLegacy;
-    const promotions = pubs.map((r) => ({ ...this.resume(r), promotionRang: Number(r.promotion_rang) }));
+    const medias = pubsActives.length > 0 ? await query(
+      `select distinct on (application_id) application_id, media_url, media_type
+         from sponsoring where type = 'CARROUSEL' and statut in ('APPROUVE','ACTIF')
+           and debut_le <= now() and fin_le > now() and media_url is not null
+         order by application_id, rang asc`,
+    ) : [];
+    const mediaParApp = new Map(medias.map((m: any) => [m.application_id, m]));
+    const promotions = pubs.map((r) => ({
+      ...this.resume(r), promotionRang: Number(r.promotion_rang),
+      mediaUrl: mediaParApp.get(r.id)?.media_url ?? null,
+      mediaType: mediaParApp.get(r.id)?.media_type ?? null,
+    }));
     const parColonne = Math.ceil(promotions.length / 2);
     const colonnes = [promotions.slice(0, parColonne), promotions.slice(parColonne)]
       .filter((c) => c.length > 0);

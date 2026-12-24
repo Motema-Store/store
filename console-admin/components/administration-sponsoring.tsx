@@ -7,6 +7,7 @@ type Sp = {
   id: string; application: string; applicationId: string; editeur: string; type: string;
   rang: number | null; categorieId: string | null; categorie: string | null; dureeJours: number; statut: string;
   debutLe: string | null; finLe: string | null; gratuit: boolean; prixCentimes: number;
+  mediaUrl: string | null; mediaType: string | null; mediaLargeur: number | null; mediaHauteur: number | null;
   motif: string | null; creeLe: string;
 };
 
@@ -83,6 +84,18 @@ export function AdministrationSponsoring({ campaigns, categories }: { campaigns:
                         )}
                         <label><span>Durée · jours</span>
                           <input type="number" min={1} max={365} defaultValue={c.dureeJours} id={`duree-${c.id}`} /></label>
+                        {c.mediaUrl && (
+                          <div className="full">
+                            <span>Visuel publicitaire · {c.mediaType} {c.mediaLargeur}×{c.mediaHauteur}</span>
+                            <div style={{ aspectRatio: '16 / 9', maxWidth: 360, overflow: 'hidden', borderRadius: 10, background: '#07256B' }}>
+                              {c.mediaType === 'VIDEO' ? (
+                                <video src={c.mediaUrl} controls muted style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
+                              ) : (
+                                <img src={c.mediaUrl} alt="Visuel sponsoring" style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
+                              )}
+                            </div>
+                          </div>
+                        )}
                         <div className="full" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                           <button className="btn sm" type="button" disabled={enCours === c.id}
                             onClick={() => {

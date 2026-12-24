@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:video_player/video_player.dart';
 
 import '../api.dart';
 import '../screens/fiche.dart';
@@ -147,8 +148,9 @@ class _CartePromo extends StatelessWidget {
     final nom = p['nom'] as String? ?? '';
     final editeur = (p['editeur'] as Map?)?['nomPublic'] as String? ?? '';
     final note = (p['note'] as num?)?.toDouble() ?? 0;
-    final visuel = (p['banniereUrl'] as String?) ?? (p['iconeUrl'] as String?);
-    final hauteurImage = hauteur - 74;
+    final mediaUrl = p['mediaUrl'] as String?;
+    final mediaType = p['mediaType'] as String?;
+    final visuel = mediaUrl ?? (p['banniereUrl'] as String?) ?? (p['iconeUrl'] as String?);
     return GestureDetector(
       onTap: p['slug'] == null
           ? null
@@ -163,11 +165,12 @@ class _CartePromo extends StatelessWidget {
         ),
         clipBehavior: Clip.antiAlias,
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          SizedBox(
-            height: hauteurImage,
-            width: double.infinity,
+          AspectRatio(
+            aspectRatio: 16 / 9,
             child: Stack(fit: StackFit.expand, children: [
-              if (visuel != null)
+              if (mediaType == 'VIDEO' && mediaUrl != null)
+                _VideoPub(url: mediaUrl)
+              else if (visuel != null)
                 ImageApi(
                   api: api,
                   chemin: visuel,
@@ -230,6 +233,63 @@ class _CartePromo extends StatelessWidget {
             ]),
           ),
         ]),
+      ),
+    );
+  }
+}
+
+class _VideoPub extends StatefulWidget {
+  const _VideoPub({required this.url});
+  final String url;
+
+  @override
+  State<_VideoPub> createState() => _VideoPubState();
+}
+
+class _VideoPubState extends State<_VideoPub> {
+  VideoPlayerController? _controleur;
+  bool _pret = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _ouvrir();
+  }
+
+  Future<void> _ouvrir() async {
+    final cible = Api.assetUrl(widget.url) ?? widget.url;
+    final c = VideoPlayerController.networkUrl(Uri.parse(cible));
+    _controleur = c;
+    try {
+      await c.initialize();
+      await c.setLooping(true);
+      await c.setVolume(0);
+      if (!mounted) return;
+      if (!MediaQuery.of(context).disableAnimations) await c.play();
+      if (mounted) setState(() => _pret = true);
+    } catch (_) {
+      if (mounted) setState(() => _pret = false);
+    }
+  }
+
+  @override
+  void dispose() {
+    _controleur?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = _controleur;
+    if (!_pret || c == null) {
+      return const ColoredBox(color: Encre.nuit);
+    }
+    return FittedBox(
+      fit: BoxFit.cover,
+      child: SizedBox(
+        width: c.value.size.width,
+        height: c.value.size.height,
+        child: VideoPlayer(c),
       ),
     );
   }

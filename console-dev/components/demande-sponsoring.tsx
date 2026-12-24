@@ -2,6 +2,8 @@
 
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
+import { ChampMediaSponsoring } from './champ-media-sponsoring';
+import type { MediaSponsoring } from './champ-media-sponsoring';
 
 type App = { id: string; nom: string; statut: string };
 type Option = { rang: number; prochaineDisponibilite: string; occupe: boolean };
@@ -32,12 +34,14 @@ export function DemandeSponsoring({ apps, options, demandes }: { apps: App[]; op
   const [message, setMessage] = useState('');
   const [erreur, setErreur] = useState('');
   const [enCours, setEnCours] = useState(false);
+  const [media, setMedia] = useState<MediaSponsoring | null>(null);
 
   const slot = options.carrousel.find((c) => c.rang === rang);
   const cat = options.categories.find((c) => c.id === categorieId);
 
   async function envoyer(e: React.FormEvent) {
     e.preventDefault();
+    if (!media) { setErreur('Ajoutez une image ou une vidéo 16:9 pour accompagner la demande.'); return; }
     setErreur(''); setMessage(''); setEnCours(true);
     const r = await fetch('/api/proxy/dev/sponsorings', {
       method: 'POST', headers: { 'content-type': 'application/json' },
@@ -47,6 +51,8 @@ export function DemandeSponsoring({ apps, options, demandes }: { apps: App[]; op
         rang: type === 'CARROUSEL' ? Number(rang) : undefined,
         categorieId: type === 'CATEGORIE' ? categorieId : undefined,
         dureeJours: Number(dureeJours),
+        mediaUrl: media.url, mediaType: media.type,
+        mediaLargeur: media.largeur, mediaHauteur: media.hauteur,
       }),
     });
     const d = await r.json().catch(() => ({}));
@@ -100,6 +106,10 @@ export function DemandeSponsoring({ apps, options, demandes }: { apps: App[]; op
             <div className="aide">Début estimé : {cat ? date(cat.prochaineDisponibilite) : '—'}</div>
           </label>
         )}
+        <div className="full">
+          <span className="etiquette-champ">Visuel publicitaire · image ou vidéo 16:9</span>
+          <ChampMediaSponsoring valeur={media} onChange={setMedia} />
+        </div>
         <label>
           <span>Durée souhaitée</span>
           <select value={dureeJours} onChange={(e) => setDureeJours(Number(e.target.value))}>

@@ -731,7 +731,8 @@ export class DevService {
       iconeUrl: r.app_icone, type: r.type, rang: r.rang, categorieId: r.categorie_id,
       categorie: r.cat_libelle, dureeJours: r.duree_jours, statut: r.statut,
       debutLe: r.debut_le, finLe: r.fin_le, prixCentimes: r.prix_centimes, gratuit: r.gratuit,
-      motif: r.motif, creeLe: r.cree_le,
+      mediaUrl: r.media_url, mediaType: r.media_type, mediaLargeur: r.media_largeur,
+      mediaHauteur: r.media_hauteur, motif: r.motif, creeLe: r.cree_le,
     })), paiementsActifs: false };
   }
 
@@ -743,7 +744,15 @@ export class DevService {
       rang: z.number().int().min(1).max(10).optional(),
       categorieId: z.string().uuid().optional(),
       dureeJours: z.number().int().min(1).max(365),
+      mediaUrl: z.string().max(500).refine((v) => v.startsWith('http') || v.startsWith('/v1/assets/'), 'URL ou chemin /v1/assets attendu'),
+      mediaType: z.enum(['IMAGE', 'VIDEO']),
+      mediaLargeur: z.number().int().min(1).max(10000),
+      mediaHauteur: z.number().int().min(1).max(10000),
     }), brut);
+    if (Math.abs(d.mediaLargeur / d.mediaHauteur - 16 / 9) > 0.02) {
+      throw new ApiError(422, 'FORMAT_MEDIA', 'Format 16:9 requis',
+        'Le visuel du sponsoring doit être au format 16:9 (par exemple 1280 × 720 ou 1920 × 1080).');
+    }
     const app = await one<any>(
       `select id from application where id = $1 and editeur_id = $2 and statut = 'PUBLIEE'`,
       [d.applicationId, editeurId],
@@ -763,9 +772,11 @@ export class DevService {
     const fin = new Date(debut.getTime() + d.dureeJours * 86400000);
     const r = await one<any>(
       `insert into sponsoring (application_id, editeur_id, type, rang, categorie_id, duree_jours,
-                               statut, debut_le, fin_le, prix_centimes, gratuit)
-       values ($1,$2,$3,$4,$5,$6,'DEMANDE',$7,$8,0,true) returning *`,
-      [d.applicationId, editeurId, d.type, rang, cat, d.dureeJours, debut, fin],
+                               statut, debut_le, fin_le, prix_centimes, gratuit,
+                               media_url, media_type, media_largeur, media_hauteur)
+       values ($1,$2,$3,$4,$5,$6,'DEMANDE',$7,$8,0,true,$9,$10,$11,$12) returning *`,
+      [d.applicationId, editeurId, d.type, rang, cat, d.dureeJours, debut, fin,
+       d.mediaUrl, d.mediaType, d.mediaLargeur, d.mediaHauteur],
     );
     return {
       id: r!.id, statut: r!.statut, debutLe: r!.debut_le, finLe: r!.fin_le,

@@ -598,7 +598,8 @@ export class AdminService {
       categorieId: r.categorie_id, categorie: r.cat_libelle, dureeJours: r.duree_jours,
       statut: r.statut, debutLe: r.debut_le, finLe: r.fin_le,
       prixCentimes: r.prix_centimes, gratuit: r.gratuit, motif: r.motif, creeLe: r.cree_le,
-      decideLe: r.decide_le,
+      mediaUrl: r.media_url, mediaType: r.media_type, mediaLargeur: r.media_largeur,
+      mediaHauteur: r.media_hauteur, decideLe: r.decide_le,
     })), promotionsMax: 10, paiementsActifs: false };
   }
 
