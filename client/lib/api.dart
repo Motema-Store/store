@@ -60,6 +60,11 @@ class Api {
 
   http.Client _construire() {
     if (kIsWeb) return http.Client();
+    // Le certificat épinglé ne sert qu'aux serveurs de recette en IP.
+    // En production, le domaine public utilise les autorités système
+    // (Let's Encrypt) : épingler l'ancien certificat couperait l'API.
+    final recette = base.contains('162.35.53.231') || base.contains('127.0.0.1');
+    if (!recette) return IOClient(HttpClient());
     final contexte = SecurityContext()
       ..setTrustedCertificatesBytes(utf8.encode(certificatMotema));
     return IOClient(HttpClient(context: contexte));

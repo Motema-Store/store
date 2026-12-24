@@ -63,11 +63,27 @@ async function main() {
     const [id, ed, pkg, nom, slug, rubrique, cat, resume, longue, code, taille] = a as any;
     await query(
       `insert into application (id, editeur_id, package_name, nom, slug, rubrique, categorie_id,
-                                resume, description_longue, icone_url, statut, maj_le)
-       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'PUBLIEE', now() - ($11 || ' hours')::interval)
+                                resume, description_longue, icone_url, video_url, banniere_url, statut, maj_le)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,'PUBLIEE', now() - ($13 || ' hours')::interval)
        on conflict (package_name) do nothing`,
-      [id, ed, pkg, nom, slug, rubrique, cat, resume, longue, `/media/icones/${slug}.png`, String((code % 40) + 1)],
+      [id, ed, pkg, nom, slug, rubrique, cat, resume, longue,
+       `/v1/assets/logos/${slug}.png`, `/v1/assets/videos/${slug}.mp4`, `/v1/assets/bannieres/${slug}.png`,
+       String((code % 40) + 1)],
     );
+    for (let i = 1; i <= 3; i++) {
+      await query(
+        `insert into capture (application_id, url, ordre, format)
+         select $1, $2, $3, 'PHONE' where not exists
+           (select 1 from capture where application_id = $1 and format = 'PHONE' and ordre = $3)`,
+        [id, `/v1/assets/captures/${slug}-${i}.png`, i - 1],
+      );
+      await query(
+        `insert into capture (application_id, url, ordre, format)
+         select $1, $2, $3, 'TABLET' where not exists
+           (select 1 from capture where application_id = $1 and format = 'TABLET' and ordre = $3)`,
+        [id, `/v1/assets/captures/${slug}-t${i}.png`, i - 1],
+      );
+    }
     await query(
       `insert into version (application_id, version_name, version_code, min_sdk, cible_sdk,
                             taille_octets, empreinte_certificat, statut, publiee_le)
