@@ -189,4 +189,11 @@ export class AdminController {
     return this.admin.modifierSponsoring(id, body, (req as any).compte);
   }
 
+
+  @Post('team')
+  @Roles('SUPER_ADMIN', 'ADMIN')
+  ajouterAdministrateur(@Req() req: Request, @Body() body: unknown) {
+    return this.admin.ajouterAdministrateur(body, (req as any).compte);
+  }
+
 }

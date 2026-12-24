@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
 import { one, query } from '../db/pool';
@@ -6,6 +7,7 @@ import { parse } from '../common/zod';
 import { journaliser } from '../common/audit';
 import { PublicationService } from '../publication/publication.service';
 import { NotificationService } from '../notification/notification.service';
+import { hacherMotDePasse } from '../console/console.service';
 
 @Injectable()
 export class AdminService {
@@ -656,6 +658,30 @@ export class AdminService {
       { statut, rang, categorieId: cat, dureeJours: duree, debutLe: debut, finLe: fin });
     return { id, statut, rang, categorieId: cat, dureeJours: duree, debutLe: debut, finLe: fin,
       gratuit: true, prixCentimes: 0 };
+  }
+
+
+  async ajouterAdministrateur(brut: unknown, compte: any) {
+    const d = parse(z.object({
+      nom: z.string().trim().min(2).max(100),
+      email: z.string().email(),
+      motDePasse: z.string().min(10, 'Dix caractères au minimum.'),
+      role: z.enum(['ADMIN', 'SUPER_ADMIN']).default('ADMIN'),
+    }), brut);
+    if (d.role === 'SUPER_ADMIN' && compte?.role !== 'SUPER_ADMIN') {
+      throw new ApiError(403, 'FORBIDDEN', 'Action réservée', 'Seul un super administrateur peut créer un super administrateur.');
+    }
+    const existe = await one(`select 1 from compte_console where email = lower($1)`, [d.email]);
+    if (existe) throw new ApiError(409, 'EMAIL_TAKEN', 'Courriel déjà utilisé', 'Un compte existe déjà avec ce courriel.');
+    const id = randomUUID();
+    await query(
+      `insert into compte_console (id, email, nom, role, mot_de_passe_hash, actif)
+       values ($1, lower($2), $3, $4, $5, true)`,
+      [id, d.email, d.nom, d.role, hacherMotDePasse(d.motDePasse)],
+    );
+    await journaliser(this.acteur(compte), 'console.administrateur.creer', 'compte_console', id,
+      null, { email: d.email, nom: d.nom, role: d.role });
+    return { id, email: d.email, nom: d.nom, role: d.role };
   }
 
 }

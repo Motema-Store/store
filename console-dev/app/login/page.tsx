@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 
@@ -55,7 +56,7 @@ export default function Connexion() {
             {enCours ? 'Connexion…' : <><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg> Se connecter</>}
           </button>
         </form>
-        <p className="pied">Compte de démonstration : dev@motema.cd · Motema#2026</p>
+        <p className="pied">Nouveau développeur ? <Link href="/inscription" style={{ color: 'var(--accent)', fontWeight: 500 }}>Créer un compte</Link></p>
       </div>
     </div>
   );
