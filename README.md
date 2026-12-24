@@ -1,5 +1,15 @@
 # Motema Store
 
+**Production :** https://store.motema-technologie.com — console développeur : https://dev-store.motema-technologie.com — console admin : https://admin-store.motema-technologie.com.
+
+Pack de clôture : `CLOTURE/README.md` (manuel utilisateur, dossier de clôture, note de version finale, captures et checklist).
+
+- Manuel : https://store.motema-technologie.com/telechargements/MAN-001_Manuel_utilisateur.pdf
+- Dossier de clôture : https://store.motema-technologie.com/telechargements/CLO-001_Dossier_de_cloture.pdf
+- Note de version finale : https://store.motema-technologie.com/telechargements/REL-002_Note_de_version_finale.pdf
+- Pack complet : https://store.motema-technologie.com/telechargements/Motema-Store-Cloture-1.0.0.zip
+
+
 Store Android, deux consoles et API — Motema Technologies, décembre 2026.
 
 - **Client Flutter** : catalogue public, recherche, jeux, fiches, lecteur vidéo intégré, avis en cœurs, commentaires imbriqués, téléchargement et installation.
