@@ -182,10 +182,10 @@ td b { font-weight: 500; }
 .vide { padding: 20px 12px; text-align: center; color: var(--muted); font-size: 12px; }
 
 /* ---------------------------------------------------------------- formulaires */
-.form { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; }
+.form { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; }
 .form .full { grid-column: 1 / -1; }
 label { display: block; }
-label > span { display: block; font-size: 10.5px; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); margin-bottom: 5px; }
+label > span { display: block; font-size: 10.5px; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); margin-bottom: 4px; }
 input, select, textarea {
   width: 100%; background: #fbfcfe; color: var(--ink);
   border: 1px solid var(--line2); border-radius: 10px; padding: 9px 11px;
@@ -211,7 +211,7 @@ textarea { resize: vertical; line-height: 1.55; min-height: 96px; }
 .aide { font-size: 11px; color: var(--muted); margin-top: 4px; }
 .erreur { font-size: 12px; color: var(--bad); margin-top: 8px; }
 
-.etapes { display: flex; gap: 0; border-bottom: 1px solid var(--line); margin-bottom: 24px; }
+.etapes { display: flex; gap: 0; border-bottom: 1px solid var(--line); margin-bottom: 16px; }
 .etape { font-size: 12px; color: var(--muted); padding: 8px 16px 8px 0; margin-right: 16px; border-bottom: 1.5px solid transparent; }
 .etape.done { color: var(--ok); }
 .etape.on { color: var(--ink); border-bottom-color: var(--ink); font-weight: 500; }
@@ -348,7 +348,7 @@ textarea { resize: vertical; line-height: 1.55; min-height: 96px; }
 .champ-images { display: flex; flex-direction: column; gap: 8px; }
 .depot-images {
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
-  width: 100%; min-height: 150px; padding: 16px; text-align: center; cursor: pointer;
+  width: 100%; min-height: 108px; padding: 14px; text-align: center; cursor: pointer;
   border: 1px dashed var(--line2); border-radius: 12px; background: var(--tint); color: var(--ink2);
   font: inherit; font-size: 12px;
   transition: border-color var(--duree-court) var(--ease), background-color var(--duree-court) var(--ease);
@@ -378,8 +378,8 @@ textarea { resize: vertical; line-height: 1.55; min-height: 96px; }
 @media (max-width: 600px) { .rangee-visuels { grid-template-columns: 1fr; } }
 
 .champ-video { display: flex; flex-direction: column; gap: 8px; }
-.depot-images.video { min-height: 120px; aspect-ratio: 16 / 9; padding: 12px; }
-.apercu-video { width: 100%; aspect-ratio: 16 / 9; background: #000; border-radius: 8px; display: block; }
+.depot-images.video { min-height: 104px; padding: 12px; }
+.apercu-video { width: 100%; max-width: 420px; aspect-ratio: 16 / 9; background: #000; border-radius: 8px; display: block; }
 .video-actions { display: flex; gap: 14px; }
 .video-actions button { background: none; border: 0; padding: 0; color: var(--accent); font-size: 12px; cursor: pointer; text-decoration: underline; }
 .lien-video { font-size: 12px; }
@@ -446,8 +446,8 @@ textarea { resize: vertical; line-height: 1.55; min-height: 96px; }
 
 .choix-rubrique { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .choix-carte {
-  display: grid; gap: 4px; justify-items: start; text-align: left;
-  padding: 14px; border: 1px solid var(--line2); border-radius: 12px;
+  display: grid; gap: 2px; justify-items: start; text-align: left;
+  padding: 10px 12px; border: 1px solid var(--line2); border-radius: 12px;
   background: var(--paper); color: var(--ink2); cursor: pointer;
   transition: border-color var(--duree-court) var(--ease), background-color var(--duree-court) var(--ease), box-shadow var(--duree-court) var(--ease);
 }
@@ -455,12 +455,28 @@ textarea { resize: vertical; line-height: 1.55; min-height: 96px; }
 .choix-carte span { font-size: 11px; color: var(--muted); }
 .choix-carte:hover { background: var(--tint); }
 .choix-carte.actif { border-color: var(--ink); background: var(--tint); box-shadow: 0 0 0 3px rgba(23,54,143,.10); }
-.choix-carte svg { color: var(--accent); margin-bottom: 4px; }
+.choix-carte svg { color: var(--accent); margin-bottom: 0; width: 18px; height: 18px; }
+
+.rangee-captures { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: start; }
+@media (max-width: 760px) { .rangee-captures { grid-template-columns: 1fr; } }
+
+.rangee-trois { display: grid; grid-template-columns: 1.3fr .9fr 1.5fr; gap: 12px; align-items: start; }
+.segments { display: flex; gap: 3px; padding: 3px; border: 1px solid var(--line2); border-radius: 10px; background: #fbfcfe; min-height: 40px; align-items: center; }
+.segment { flex: 1; border: 0; background: transparent; border-radius: 7px; padding: 7px 6px; font: inherit; font-size: 12px; color: var(--muted); cursor: pointer; white-space: nowrap; }
+.segment:hover { color: var(--ink); }
+.segment.actif { background: var(--ink); color: var(--bg); font-weight: 500; }
+[data-theme="dark"] .segments { background: #0c1424; }
+[data-theme="dark"] .segment.actif { background: #eaf1ff; color: #0a1220; }
+@media (max-width: 760px) {
+  .rangee-trois { grid-template-columns: 1fr 1fr; }
+  .rangee-trois > div:last-child { grid-column: 1 / -1; }
+}
 @media (max-width: 480px) { .choix-rubrique { grid-template-columns: 1fr; } }
 
 .btn.icon { width: 40px; padding: 0; justify-content: center; }
 .app-cell { display: inline-flex; align-items: center; gap: 10px; }
-.app-mini { width: 30px; height: 30px; border-radius: 8px; background: var(--ink); color: var(--bg); display: inline-flex; align-items: center; justify-content: center; font-family: var(--serif); font-size: 14px; }
+.app-mini { width: 30px; height: 30px; border-radius: 8px; background: var(--ink); color: var(--bg); display: inline-flex; align-items: center; justify-content: center; font-family: var(--serif); font-size: 14px; flex: none; }
+.app-logo { width: 30px; height: 30px; border-radius: 8px; object-fit: cover; background: var(--tint); flex: none; display: block; }
 
 .presentation-grid { display: grid; grid-template-columns: 180px 1fr 160px 210px; gap: 16px; align-items: start; }
 .presentation-grid .full { grid-column: 1 / -1; }

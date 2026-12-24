@@ -6,12 +6,13 @@ import { urlAffiche } from '@/lib/assets';
 type Cible = 'logo' | 'capture';
 
 export function ChampImages({
-  valeurs, onChange, cible = 'capture', max = 8,
+  valeurs, onChange, cible = 'capture', max = 8, format = '1080 × 1920 (9:16)',
 }: {
   valeurs: string[];
   onChange: (valeurs: string[]) => void;
   cible?: Cible;
   max?: number;
+  format?: string;
 }) {
   const input = useRef<HTMLInputElement>(null);
   const [survol, setSurvol] = useState(false);
@@ -145,7 +146,7 @@ export function ChampImages({
       <p className="aide">
         {carre
           ? '512 × 512, carré, PNG ou JPEG. Recadré automatiquement. Cliquer sur le logo pour le remplacer.'
-          : `1080 × 1920 (9:16), 2 à ${max} captures, JPEG ou PNG. Redimensionnées automatiquement.`}
+          : `${format}, 2 à ${max} captures, JPEG ou PNG. Redimensionnées automatiquement.`}
       </p>
     </div>
   );

@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import '../api.dart';
 import '../main.dart';
 import '../theme.dart';
-import '../adaptive.dart';
 import '../widgets/marque.dart';
 import '../widgets/image_api.dart';
 import '../widgets/carrousel_promos.dart';
@@ -141,11 +140,10 @@ class _AccueilState extends State<Accueil> {
     }
 
     return LayoutBuilder(builder: (context, contraintes) {
-      final largeurCarte = contraintes.maxWidth >= Paliers.expanded
-          ? 148.0
-          : contraintes.maxWidth >= Paliers.medium
-              ? 136.0
-              : 124.0;
+      // Les rangées occupent toute la largeur utile : sur grand écran, les
+      // cartes s'élargissent au lieu de laisser un vide à droite.
+      final largeurUtile =
+          (contraintes.maxWidth > 1200 ? 1200.0 : contraintes.maxWidth) - 48;
 
       final entete = Padding(
         padding: const EdgeInsets.only(right: 24),
@@ -220,7 +218,7 @@ class _AccueilState extends State<Accueil> {
           children: [
             if (_promotions.isNotEmpty) ...[
               CarrouselPromos(api: session.api, promotions: _promotions.take(5).toList()),
-              const SizedBox(height: 18),
+              const SizedBox(height: 12),
             ],
             if (_erreur != null)
               Padding(
@@ -243,7 +241,7 @@ class _AccueilState extends State<Accueil> {
             else ...[
               if (_recommandes.isNotEmpty) ...[
                 Padding(
-                  padding: const EdgeInsets.only(top: 24, bottom: 8, right: 24),
+                  padding: const EdgeInsets.only(top: 14, bottom: 6, right: 24),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
@@ -256,15 +254,16 @@ class _AccueilState extends State<Accueil> {
                     ],
                   ),
                 ),
-                SizedBox(
-                  height: 140,
-                  child: ListView.separated(
-                    scrollDirection: Axis.horizontal,
-                    padding: const EdgeInsets.only(right: 24),
-                    itemCount: _recommandes.length,
-                    separatorBuilder: (_, __) => const SizedBox(width: 16),
-                    itemBuilder: (context, i) =>
-                        _Carte(app: _recommandes[i], largeur: largeurCarte),
+                Padding(
+                  padding: const EdgeInsets.only(right: 24),
+                  child: SizedBox(
+                    height: 132,
+                    child: _Rangee(
+                      nombre: _recommandes.length,
+                      largeurUtile: largeurUtile,
+                      constructeur: (i, largeur) =>
+                          _Carte(app: _recommandes[i], largeur: largeur),
+                    ),
                   ),
                 ),
               ],
@@ -283,7 +282,7 @@ class _AccueilState extends State<Accueil> {
                       const SizedBox(height: 8),
                     ],
                     Padding(
-                      padding: const EdgeInsets.only(top: 24, bottom: 8, right: 24),
+                      padding: const EdgeInsets.only(top: 14, bottom: 6, right: 24),
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
@@ -294,23 +293,26 @@ class _AccueilState extends State<Accueil> {
                         ],
                       ),
                     ),
-                    SizedBox(
-                      height: 158,
-                      child: ListView.separated(
-                        scrollDirection: Axis.horizontal,
-                        padding: const EdgeInsets.only(right: 24),
-                        itemCount: (section['elements'] as List).length + (section['publicite'] != null ? 1 : 0),
-                        separatorBuilder: (_, __) => const SizedBox(width: 16),
-                        itemBuilder: (context, i) {
-                          final elements = section['elements'] as List;
-                          if (i < elements.length) {
-                            return _Carte(app: elements[i] as Map<String, dynamic>, largeur: largeurCarte);
-                          }
-                          return _CartePub(
-                            app: section['publicite'] as Map<String, dynamic>,
-                            largeur: largeurCarte,
-                          );
-                        },
+                    Padding(
+                      padding: const EdgeInsets.only(right: 24),
+                      child: SizedBox(
+                        height: 132,
+                        child: _Rangee(
+                          nombre: (section['elements'] as List).length +
+                              (section['publicite'] != null ? 1 : 0),
+                          largeurUtile: largeurUtile,
+                          constructeur: (i, largeur) {
+                            final elements = section['elements'] as List;
+                            if (i < elements.length) {
+                              return _Carte(
+                                  app: elements[i] as Map<String, dynamic>, largeur: largeur);
+                            }
+                            return _CartePub(
+                              app: section['publicite'] as Map<String, dynamic>,
+                              largeur: largeur,
+                            );
+                          },
+                        ),
                       ),
                     ),
                   ];
@@ -342,6 +344,52 @@ class _AccueilState extends State<Accueil> {
         body: SafeArea(child: centre),
       );
     });
+  }
+}
+
+/// Rangée de cartes : si tout tient, les cartes s'élargissent pour occuper la
+/// largeur ; sinon la rangée défile horizontalement.
+class _Rangee extends StatelessWidget {
+  const _Rangee({
+    required this.nombre,
+    required this.largeurUtile,
+    required this.constructeur,
+  });
+
+  final int nombre;
+  final double largeurUtile;
+  final Widget Function(int index, double largeur) constructeur;
+
+  @override
+  Widget build(BuildContext context) {
+    const ecart = 14.0;
+    if (nombre == 0) return const SizedBox.shrink();
+    final colonnes = ((largeurUtile + ecart) / (132 + ecart)).floor().clamp(1, 8);
+    if (nombre <= colonnes) {
+      final largeur =
+          ((largeurUtile - ecart * (nombre - 1)) / nombre).clamp(110.0, 172.0);
+      return Row(
+        children: [
+          for (var i = 0; i < nombre; i++)
+            Padding(
+              padding: EdgeInsets.only(left: i == 0 ? 0 : ecart),
+              child: SizedBox(width: largeur, child: constructeur(i, largeur)),
+            ),
+        ],
+      );
+    }
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: [
+          for (var i = 0; i < nombre; i++)
+            Padding(
+              padding: EdgeInsets.only(left: i == 0 ? 0 : ecart),
+              child: SizedBox(width: 146, child: constructeur(i, 146)),
+            ),
+        ],
+      ),
+    );
   }
 }
 

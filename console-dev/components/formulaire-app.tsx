@@ -192,26 +192,30 @@ export function FormulaireApp({ categories, secteurs }: { categories: Categorie[
               <b>Jeu</b><span>Jeux et divertissement</span>
             </button>
           </div>
-          <label>
-            <span>Catégorie</span>
-            <select value={categorieId} onChange={(e) => setCategorieId(e.target.value)}>
-              {filtrees.map((c) => <option key={c.id} value={c.id}>{c.libelle}</option>)}
-            </select>
-          </label>
-          <label>
-            <span>RAM minimale</span>
-            <input type="number" min={512} max={16384} step={256} value={ram}
-              onChange={(e) => setRam(Number(e.target.value))} />
-            <div className="aide">En Mo. 2048 Mo = 2 Go.</div>
-          </label>
-          <label>
-            <span>Type d’écran</span>
-            <select value={typeEcran} onChange={(e) => setTypeEcran(e.target.value as any)}>
-              <option value="TOUS">Téléphone et tablette</option>
-              <option value="TELEPHONE">Téléphone uniquement</option>
-              <option value="TABLETTE">Tablette uniquement</option>
-            </select>
-          </label>
+          <div className="full rangee-trois">
+            <label>
+              <span>Catégorie</span>
+              <select value={categorieId} onChange={(e) => setCategorieId(e.target.value)}>
+                {filtrees.map((c) => <option key={c.id} value={c.id}>{c.libelle}</option>)}
+              </select>
+            </label>
+            <label>
+              <span>RAM minimale</span>
+              <input type="number" min={512} max={16384} step={256} value={ram}
+                onChange={(e) => setRam(Number(e.target.value))} />
+              <div className="aide">En Mo. 2048 = 2 Go.</div>
+            </label>
+            <div>
+              <span className="etiquette-champ">Type d’écran</span>
+              <div className="segments" role="group" aria-label="Type d’écran">
+                {([['TOUS', 'Les deux'], ['TELEPHONE', 'Téléphone'], ['TABLETTE', 'Tablette']] as const).map(([valeur, libelle]) => (
+                  <button key={valeur} type="button" aria-pressed={typeEcran === valeur}
+                    className={`segment${typeEcran === valeur ? ' actif' : ''}`}
+                    onClick={() => setTypeEcran(valeur)}>{libelle}</button>
+                ))}
+              </div>
+            </div>
+          </div>
           <label className="full">
             <span>Description courte · 80 caractères</span>
             <input value={description} onChange={(e) => setDescription(e.target.value)} maxLength={80}
@@ -241,13 +245,16 @@ export function FormulaireApp({ categories, secteurs }: { categories: Categorie[
               <ChampVideo valeur={video} onChange={setVideo} />
             </div>
           </div>
-          <div className="full">
-            <span className="etiquette-champ">Aperçus téléphone · 1080 × 1920 (9:16)</span>
-            <ChampImages valeurs={captures} onChange={setCaptures} cible="capture" max={8} />
-          </div>
-          <div className="full">
-            <span className="etiquette-champ">Aperçus tablette · 2048 × 1536 (4:3) · facultatifs</span>
-            <ChampImages valeurs={capturesTablette} onChange={setCapturesTablette} cible="capture" max={8} />
+          <div className="full rangee-captures">
+            <div>
+              <span className="etiquette-champ">Aperçus téléphone · 1080 × 1920 (9:16)</span>
+              <ChampImages valeurs={captures} onChange={setCaptures} cible="capture" max={8} />
+            </div>
+            <div>
+              <span className="etiquette-champ">Aperçus tablette · 2048 × 1536 (4:3) · facultatifs</span>
+              <ChampImages valeurs={capturesTablette} onChange={setCapturesTablette} cible="capture" max={8}
+                format="2048 × 1536 (4:3)" />
+            </div>
           </div>
         </>
       )}

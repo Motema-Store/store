@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { apiServeur, dateCourte, libelleStatut, tonStatut, type Application } from '@/lib/api';
 import { Coquille } from '@/components/coquille';
+import { urlAffiche } from '@/lib/assets';
 
 export const dynamic = 'force-dynamic';
 
@@ -45,7 +46,11 @@ export default async function Applications() {
                 <tr key={a.id}>
                   <td>
                     <span className="app-cell">
-                      <span className="app-mini">{a.nom?.[0] ?? '?'}</span>
+                      {a.iconeUrl ? (
+                        <img className="app-logo" src={urlAffiche(a.iconeUrl)} alt="" width={30} height={30} loading="lazy" />
+                      ) : (
+                        <span className="app-mini" aria-hidden="true">{a.nom?.[0] ?? '?'}</span>
+                      )}
                       <b>{a.nom}</b>
                     </span>
                   </td>

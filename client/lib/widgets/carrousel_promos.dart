@@ -165,8 +165,7 @@ class _CartePromo extends StatelessWidget {
         ),
         clipBehavior: Clip.antiAlias,
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          AspectRatio(
-            aspectRatio: 16 / 9,
+          Expanded(
             child: Stack(fit: StackFit.expand, children: [
               if (mediaType == 'VIDEO' && mediaUrl != null)
                 _VideoPub(url: mediaUrl)

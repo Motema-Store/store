@@ -32,7 +32,11 @@ class BarreNavigation extends StatelessWidget {
       top: false,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(14, 0, 14, 10),
-        child: Container(
+        child: Center(
+          heightFactor: 1,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 620),
+            child: Container(
           height: 68,
           padding: const EdgeInsets.symmetric(horizontal: 6),
           decoration: BoxDecoration(
@@ -57,7 +61,9 @@ class BarreNavigation extends StatelessWidget {
                 ),
             ],
           ),
+          ),
         ),
+      ),
       ),
       ),
     );
