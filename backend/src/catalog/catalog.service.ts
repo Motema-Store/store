@@ -212,14 +212,14 @@ export class CatalogService {
     );
 
     const sections: any[] = [
-      { titre: 'Sélection Motema', type: 'EDITORIAL', explication: 'Choisie par l’équipe',
+      { titre: 'Applications', type: 'EDITORIAL', explication: 'Sélection Motema',
         elements: selection.map((r) => this.resume(r)) },
       { titre: 'Coups de cœur', type: 'COUP_DE_COEUR', explication: 'Les plus ajoutés aux favoris',
         elements: coupsCoeur.map((r) => this.resume(r)) },
+      { titre: 'Jeux', type: 'CATEGORIE' as const, explication: 'À jouer maintenant', elements: jeux.data },
       { titre: 'Nouveautés', type: 'NOUVEAU' as const, explication: null, elements: nouveautes.data },
       { titre: 'Populaires cette semaine', type: 'POPULAIRE' as const, explication: null,
         elements: populaires.map((r) => this.resume(r)) },
-      { titre: 'Jeux', type: 'CATEGORIE' as const, explication: null, elements: jeux.data },
     ];
 
     // Une publicité glissée par catégorie : on prend la première promotion disponible

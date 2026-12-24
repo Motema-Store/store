@@ -6,6 +6,12 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../api.dart';
 import '../main.dart';
+import '../widgets/barre_navigation.dart';
+import 'accueil.dart';
+import 'jeux.dart';
+import 'mes_applis.dart';
+import 'profil.dart';
+import 'connexion.dart';
 import '../theme.dart';
 import '../widgets/image_api.dart';
 import '../widgets/bandeau_hors_ligne.dart';
@@ -135,11 +141,38 @@ class _RechercheState extends State<Recherche> {
     _chercher(terme);
   }
 
+  void _aller(int i) {
+    final session = SessionScope.of(context);
+    if (i == 1) {
+      Navigator.of(context).pushAndRemoveUntil(
+          MaterialPageRoute(builder: (_) => const Jeux()), (r) => true);
+    } else if (i == 2) {
+      if (!session.connecte) {
+        Navigator.of(context).push(MaterialPageRoute(builder: (_) => const Connexion()));
+        return;
+      }
+      Navigator.of(context).pushAndRemoveUntil(
+          MaterialPageRoute(builder: (_) => const MesApplis()), (r) => true);
+    } else if (i == 3) {
+      if (!session.connecte) {
+        Navigator.of(context).push(MaterialPageRoute(builder: (_) => const Connexion()));
+        return;
+      }
+      Navigator.of(context).pushAndRemoveUntil(
+          MaterialPageRoute(builder: (_) => const Profil()), (r) => true);
+    } else {
+      Navigator.of(context).pushAndRemoveUntil(
+          MaterialPageRoute(builder: (_) => const Accueil()), (r) => true);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final sombre = Theme.of(context).brightness == Brightness.dark;
     final texte = sombre ? Encre.texteSombre : Encre.nuit;
     return Scaffold(
+      extendBody: true,
+      bottomNavigationBar: BarreNavigation(index: 2, onSelected: _aller),
       body: SafeArea(
         child: Column(children: [
           Padding(
@@ -221,7 +254,7 @@ class _RechercheState extends State<Recherche> {
     if (_enCours) return const SqueletteListe(lignes: 6);
     if (_resultats == null) {
       return ListView(
-        padding: const EdgeInsets.fromLTRB(24, 12, 24, 24),
+        padding: const EdgeInsets.fromLTRB(24, 12, 24, 110),
         children: [
           Text('Cherchez une application, un jeu, un éditeur.',
               style: corps(13, couleur: Encre.gris)),

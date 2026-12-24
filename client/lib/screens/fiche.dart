@@ -12,12 +12,17 @@ import '../widgets/avis_app.dart';
 import '../widgets/icone_ecran.dart';
 import '../widgets/video_inline.dart';
 import '../widgets/bandeau_hors_ligne.dart';
+import '../widgets/barre_navigation.dart';
 import '../cache_local.dart';
 import '../reseau.dart';
 import '../installation.dart';
 import '../registre_installations.dart';
 import '../telechargements.dart';
 import 'connexion.dart';
+import 'accueil.dart';
+import 'jeux.dart';
+import 'mes_applis.dart';
+import 'profil.dart';
 import '../widgets/squelette.dart';
 
 class Fiche extends StatefulWidget {
@@ -422,6 +427,33 @@ class _FicheState extends State<Fiche> with WidgetsBindingObserver {
     }
   }
 
+  void _aller(int i) {
+    final session = SessionScope.of(context);
+    if (i == 1) {
+      Navigator.of(context).pushAndRemoveUntil(
+          MaterialPageRoute(builder: (_) => const Jeux()), (r) => true);
+    } else if (i == 2) {
+      if (!session.connecte) {
+        Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => const Connexion()));
+        return;
+      }
+      Navigator.of(context).pushAndRemoveUntil(
+          MaterialPageRoute(builder: (_) => const MesApplis()), (r) => true);
+    } else if (i == 3) {
+      if (!session.connecte) {
+        Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => const Connexion()));
+        return;
+      }
+      Navigator.of(context).pushAndRemoveUntil(
+          MaterialPageRoute(builder: (_) => const Profil()), (r) => true);
+    } else {
+      Navigator.of(context).pushAndRemoveUntil(
+          MaterialPageRoute(builder: (_) => const Accueil()), (r) => true);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final sombre = Theme.of(context).brightness == Brightness.dark;
@@ -430,6 +462,8 @@ class _FicheState extends State<Fiche> with WidgetsBindingObserver {
     final api = SessionScope.of(context).api;
 
     return Scaffold(
+      extendBody: true,
+      bottomNavigationBar: BarreNavigation(index: 0, onSelected: _aller),
       appBar: AppBar(),
       body: _erreur != null
           ? Center(child: Padding(padding: const EdgeInsets.all(24),

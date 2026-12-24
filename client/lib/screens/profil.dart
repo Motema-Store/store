@@ -1,11 +1,15 @@
 import 'package:flutter/material.dart';
 import '../main.dart';
+import '../widgets/barre_navigation.dart';
+import 'accueil.dart';
+import 'jeux.dart';
+import 'mes_applis.dart';
+import 'connexion.dart';
 import '../theme.dart';
 import '../widgets/marque.dart';
 import 'secteur.dart';
 import 'favoris.dart';
 import 'notifications.dart';
-import 'mes_applis.dart';
 import 'infos_personnelles.dart';
 
 class Profil extends StatefulWidget {
@@ -53,6 +57,31 @@ class _ProfilState extends State<Profil> {
         ThemeMode.system => 'Système',
       };
 
+  void _aller(int i) {
+    final session = SessionScope.of(context);
+    if (i == 1) {
+      Navigator.of(context).pushAndRemoveUntil(
+          MaterialPageRoute(builder: (_) => const Jeux()), (r) => true);
+    } else if (i == 2) {
+      if (!session.connecte) {
+        Navigator.of(context).push(MaterialPageRoute(builder: (_) => const Connexion()));
+        return;
+      }
+      Navigator.of(context).pushAndRemoveUntil(
+          MaterialPageRoute(builder: (_) => const MesApplis()), (r) => true);
+    } else if (i == 3) {
+      if (!session.connecte) {
+        Navigator.of(context).push(MaterialPageRoute(builder: (_) => const Connexion()));
+        return;
+      }
+      Navigator.of(context).pushAndRemoveUntil(
+          MaterialPageRoute(builder: (_) => const Profil()), (r) => true);
+    } else {
+      Navigator.of(context).pushAndRemoveUntil(
+          MaterialPageRoute(builder: (_) => const Accueil()), (r) => true);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final sombre = Theme.of(context).brightness == Brightness.dark;
@@ -61,9 +90,11 @@ class _ProfilState extends State<Profil> {
     final u = session.utilisateur ?? {};
 
     return Scaffold(
+      extendBody: true,
+      bottomNavigationBar: BarreNavigation(index: 2, onSelected: _aller),
       appBar: AppBar(title: const Text('Profil')),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
+        padding: const EdgeInsets.fromLTRB(24, 8, 24, 110),
         children: [
           Row(children: [
             Marque(u['nom'] as String? ?? 'Moi', taille: 54, rayon: 16),

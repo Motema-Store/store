@@ -5,6 +5,12 @@ import '../theme.dart';
 import '../widgets/image_api.dart';
 import 'fiche.dart';
 import '../widgets/squelette.dart';
+import '../widgets/carrousel_promos.dart';
+import '../widgets/barre_navigation.dart';
+import 'accueil.dart';
+import 'mes_applis.dart';
+import 'profil.dart';
+import 'connexion.dart';
 
 class Jeux extends StatefulWidget {
   const Jeux({super.key});
@@ -16,6 +22,7 @@ class Jeux extends StatefulWidget {
 class _JeuxState extends State<Jeux> {
   List<Map<String, dynamic>>? _jeux;
   String? _erreur;
+  List<Map<String, dynamic>> _promos = [];
 
   @override
   void initState() {
@@ -27,10 +34,30 @@ class _JeuxState extends State<Jeux> {
 
   Future<void> _charger() async {
     try {
-      final r = await SessionScope.of(context).api.applications(rubrique: 'JEU');
-      if (mounted) setState(() { _jeux = r; _erreur = null; });
+      final api = SessionScope.of(context).api;
+      final r = await api.applications(rubrique: 'JEU');
+      List<Map<String, dynamic>> promos = const [];
+      try {
+        final h = await api.accueil();
+        final all = ((h['promotions'] as List?) ?? const []).cast<Map<String, dynamic>>();
+        promos = all.where((p) => p['rubrique'] == 'JEU').toList();
+      } catch (_) {}
+      if (mounted) setState(() { _jeux = r; _promos = promos; _erreur = null; });
     } catch (_) {
       if (mounted) setState(() => _erreur = 'Les jeux sont indisponibles.');
+    }
+  }
+
+  void _aller(int i) {
+    final session = SessionScope.of(context);
+    if (i == 0) {
+      Navigator.of(context).pushAndRemoveUntil(MaterialPageRoute(builder: (_) => const Accueil()), (r) => true);
+    } else if (i == 2) {
+      if (!session.connecte) { Navigator.of(context).push(MaterialPageRoute(builder: (_) => const Connexion())); return; }
+      Navigator.of(context).pushAndRemoveUntil(MaterialPageRoute(builder: (_) => const MesApplis()), (r) => true);
+    } else if (i == 3) {
+      if (!session.connecte) { Navigator.of(context).push(MaterialPageRoute(builder: (_) => const Connexion())); return; }
+      Navigator.of(context).pushAndRemoveUntil(MaterialPageRoute(builder: (_) => const Profil()), (r) => true);
     }
   }
 
@@ -39,6 +66,8 @@ class _JeuxState extends State<Jeux> {
     final sombre = Theme.of(context).brightness == Brightness.dark;
     final texte = sombre ? Encre.texteSombre : Encre.nuit;
     return Scaffold(
+      extendBody: true,
+      bottomNavigationBar: BarreNavigation(index: 1, onSelected: _aller),
       appBar: AppBar(title: const Text('Jeux')),
       body: _erreur != null
           ? Center(
@@ -60,6 +89,17 @@ class _JeuxState extends State<Jeux> {
                                 ? 3
                                 : 2;
                     return CustomScrollView(slivers: [
+                      if (_promos.isNotEmpty)
+                        SliverToBoxAdapter(
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(24, 14, 0, 4),
+                            child: CarrouselPromos(
+                              api: SessionScope.of(context).api,
+                              promotions: _promos,
+                              titre: 'Jeux sponsorisés',
+                            ),
+                          ),
+                        ),
                       SliverToBoxAdapter(
                         child: Padding(
                           padding: const EdgeInsets.fromLTRB(24, 12, 24, 8),
@@ -72,13 +112,13 @@ class _JeuxState extends State<Jeux> {
                         ),
                       ),
                       SliverPadding(
-                        padding: const EdgeInsets.fromLTRB(24, 12, 24, 32),
+                        padding: const EdgeInsets.fromLTRB(24, 12, 24, 110),
                         sliver: SliverGrid(
                           gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                             crossAxisCount: colonnes,
                             mainAxisSpacing: 16,
                             crossAxisSpacing: 16,
-                            childAspectRatio: .78,
+                            childAspectRatio: .95,
                           ),
                           delegate: SliverChildBuilderDelegate((context, i) {
                             final a = _jeux![i];
@@ -126,8 +166,8 @@ class _CarteJeu extends StatelessWidget {
                   api: SessionScope.of(context).api,
                   nom: app['nom'] as String? ?? '',
                   url: app['iconeUrl'] as String?,
-                  taille: 96,
-                  rayon: 22,
+                  taille: 64,
+                  rayon: 16,
                 ),
               ),
             ),

@@ -1,6 +1,12 @@
 import 'package:flutter/material.dart';
 import '../api.dart';
 import '../main.dart';
+import '../widgets/barre_navigation.dart';
+import 'accueil.dart';
+import 'jeux.dart';
+import 'mes_applis.dart';
+import 'profil.dart';
+import 'connexion.dart';
 import '../theme.dart';
 import '../widgets/squelette.dart';
 import '../widgets/etat_vide.dart';
@@ -53,12 +59,39 @@ class _NotificationsState extends State<Notifications> {
         _ => Icons.notifications_none,
       };
 
+  void _aller(int i) {
+    final session = SessionScope.of(context);
+    if (i == 1) {
+      Navigator.of(context).pushAndRemoveUntil(
+          MaterialPageRoute(builder: (_) => const Jeux()), (r) => true);
+    } else if (i == 2) {
+      if (!session.connecte) {
+        Navigator.of(context).push(MaterialPageRoute(builder: (_) => const Connexion()));
+        return;
+      }
+      Navigator.of(context).pushAndRemoveUntil(
+          MaterialPageRoute(builder: (_) => const MesApplis()), (r) => true);
+    } else if (i == 3) {
+      if (!session.connecte) {
+        Navigator.of(context).push(MaterialPageRoute(builder: (_) => const Connexion()));
+        return;
+      }
+      Navigator.of(context).pushAndRemoveUntil(
+          MaterialPageRoute(builder: (_) => const Profil()), (r) => true);
+    } else {
+      Navigator.of(context).pushAndRemoveUntil(
+          MaterialPageRoute(builder: (_) => const Accueil()), (r) => true);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final sombre = Theme.of(context).brightness == Brightness.dark;
     final texte = sombre ? Encre.texteSombre : Encre.nuit;
 
     return Scaffold(
+      extendBody: true,
+      bottomNavigationBar: BarreNavigation(index: 2, onSelected: _aller),
       appBar: AppBar(title: const Text('Notifications')),
       body: _erreur != null
           ? Center(child: Text(_erreur!, style: corps(12.5, couleur: Encre.echec)))

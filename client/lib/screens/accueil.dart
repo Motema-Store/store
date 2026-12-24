@@ -5,7 +5,7 @@ import '../theme.dart';
 import '../adaptive.dart';
 import '../widgets/marque.dart';
 import '../widgets/image_api.dart';
-import '../widgets/promotions_colonnes.dart';
+import '../widgets/carrousel_promos.dart';
 import '../widgets/barre_navigation.dart';
 import '../widgets/bandeau_hors_ligne.dart';
 import '../cache_local.dart';
@@ -27,7 +27,7 @@ class Accueil extends StatefulWidget {
 
 class _AccueilState extends State<Accueil> {
   List<Map<String, dynamic>>? _sections;
-  List<List<Map<String, dynamic>>> _colonnes = [];
+  List<Map<String, dynamic>> _promotions = [];
   List<Map<String, dynamic>> _recommandes = [];
   String _raisonRecommandation = 'D’après vos favoris';
   String? _erreur;
@@ -48,9 +48,7 @@ class _AccueilState extends State<Accueil> {
       await CacheLocal.accueil(s);
       setState(() {
         _sections = (s['sections'] as List).cast<Map<String, dynamic>>();
-        _colonnes = ((s['colonnes'] as List?) ?? const [])
-            .map((c) => (c as List).cast<Map<String, dynamic>>())
-            .toList();
+        _promotions = ((s['promotions'] as List?) ?? const []).cast<Map<String, dynamic>>();
         _erreur = null;
       });
       if (session.connecte) _chargerRecommandations(session.api);
@@ -59,9 +57,7 @@ class _AccueilState extends State<Accueil> {
       if (cache != null) {
         setState(() {
           _sections = (cache['sections'] as List).cast<Map<String, dynamic>>();
-          _colonnes = ((cache['colonnes'] as List?) ?? const [])
-              .map((c) => (c as List).cast<Map<String, dynamic>>())
-              .toList();
+          _promotions = ((cache['promotions'] as List?) ?? const []).cast<Map<String, dynamic>>();
           _erreur = null;
         });
       } else {
@@ -74,9 +70,7 @@ class _AccueilState extends State<Accueil> {
       if (cache != null) {
         setState(() {
           _sections = (cache['sections'] as List).cast<Map<String, dynamic>>();
-          _colonnes = ((cache['colonnes'] as List?) ?? const [])
-              .map((c) => (c as List).cast<Map<String, dynamic>>())
-              .toList();
+          _promotions = ((cache['promotions'] as List?) ?? const []).cast<Map<String, dynamic>>();
           _erreur = null;
         });
       } else {
@@ -198,37 +192,22 @@ class _AccueilState extends State<Accueil> {
                 .push(MaterialPageRoute(builder: (_) => const Recherche()));
           },
           child: Container(
-            height: 52,
-            padding: const EdgeInsets.symmetric(horizontal: 8),
+            height: 38,
+            padding: const EdgeInsets.symmetric(horizontal: 10),
             decoration: BoxDecoration(
               color: sombre ? Encre.papierSombre : Colors.white,
               border: Border.all(color: Encre.trait),
-              borderRadius: BorderRadius.circular(14),
-              boxShadow: sombre
-                  ? null
-                  : const [
-                      BoxShadow(color: Color(0x0D0A1020), blurRadius: 12, offset: Offset(0, 3)),
-                    ],
+              borderRadius: BorderRadius.circular(19),
+              boxShadow: sombre ? null : Encre.ombreDouce,
             ),
             child: Row(children: [
-              Container(
-                width: 38,
-                height: 38,
-                decoration: BoxDecoration(
-                  color: Encre.nuit,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: const Icon(Icons.search, size: 18, color: Colors.white),
-              ),
-              const SizedBox(width: 12),
+              const Icon(Icons.search, size: 16, color: Encre.gris),
+              const SizedBox(width: 8),
               Expanded(
                 child: Text('Rechercher une application, un jeu',
-                    style: corps(13, couleur: Encre.gris)),
+                    maxLines: 1, overflow: TextOverflow.ellipsis,
+                    style: corps(12.5, couleur: Encre.gris)),
               ),
-              Text('Recherche',
-                  style: corps(11, poids: FontWeight.w500,
-                      couleur: sombre ? Encre.azur : Encre.bleu)),
-              const SizedBox(width: 8),
             ]),
           ),
         ),
@@ -239,8 +218,8 @@ class _AccueilState extends State<Accueil> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(24, 0, 0, 24),
           children: [
-            if (_colonnes.isNotEmpty) ...[
-              PromotionsColonnes(api: session.api, colonnes: _colonnes),
+            if (_promotions.isNotEmpty) ...[
+              CarrouselPromos(api: session.api, promotions: _promotions.take(5).toList()),
               const SizedBox(height: 18),
             ],
             if (_erreur != null)
@@ -289,7 +268,20 @@ class _AccueilState extends State<Accueil> {
                   ),
                 ),
               ],
-              ..._sections!.expand((section) => [
+              ..._sections!.asMap().entries.expand((entree) {
+                final i = entree.key;
+                final section = entree.value;
+                final reste = _promotions.skip(5).toList();
+                final debut = i * 2;
+                final paquet = debut < reste.length ? reste.sublist(debut, (debut + 2).clamp(0, reste.length)) : <Map<String, dynamic>>[];
+                return [
+                    if (i > 0 && i % 2 == 0 && paquet.isNotEmpty) ...[
+                      const SizedBox(height: 8),
+                      CarrouselPromos(
+                        api: session.api, promotions: paquet, titre: 'Sponsorisé · À découvrir',
+                      ),
+                      const SizedBox(height: 8),
+                    ],
                     Padding(
                       padding: const EdgeInsets.only(top: 24, bottom: 8, right: 24),
                       child: Row(
@@ -321,7 +313,8 @@ class _AccueilState extends State<Accueil> {
                         },
                       ),
                     ),
-                  ]),
+                  ];
+                }),
             ],
           ],
         ),
