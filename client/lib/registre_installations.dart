@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show ValueNotifier;
+
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Mémoire locale des applications réellement installées depuis Motema Store.
@@ -47,5 +49,16 @@ class RegistreInstallations {
     if (tout.remove(packageName) == null) return;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_cle, jsonEncode(tout));
+  }
+}
+
+
+/// Paquets installés, exposés pour les badges « Installée ».
+class PaquetsInstalles extends ValueNotifier<Set<String>> {
+  PaquetsInstalles._() : super(<String>{});
+  static final PaquetsInstalles instance = PaquetsInstalles._();
+
+  Future<void> rafraichir() async {
+    value = await RegistreInstallations.paquets();
   }
 }

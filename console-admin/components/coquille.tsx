@@ -8,6 +8,7 @@ import { ROLES } from '@/lib/format';
 type Compte = { nom: string; role: string; email?: string };
 
 const ICONES: Record<string, React.ReactNode> = {
+  accueil: <><path d="M4 11 12 4l8 7" /><path d="M6.5 9.5V20h11V9.5" /></>,
   tableau: <><rect x="4" y="4" width="6.5" height="6.5" rx="1" /><rect x="13.5" y="4" width="6.5" height="6.5" rx="1" /><rect x="4" y="13.5" width="6.5" height="6.5" rx="1" /><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1" /></>,
   file: <><path d="M4 6h16M4 12h16M4 18h10" /></>,
   editeurs: <><circle cx="9" cy="8.4" r="3.6" /><path d="M2.8 20c1-3.6 3.4-5.2 6.2-5.2s5.2 1.6 6.2 5.2" /><path d="M16 5.4a3.6 3.6 0 0 1 0 7" /></>,
@@ -32,6 +33,7 @@ function Icone({ nom }: { nom: string }) {
 
 const LIENS: Array<[string, string, string]> = [
   ['/', 'tableau', 'Tableau de bord'],
+  ['/accueil', 'accueil', 'Accueil'],
   ['/file', 'file', 'File de validation'],
   ['/editeurs', 'editeurs', 'Éditeurs'],
   ['/catalogue', 'catalogue', 'Catalogue'],

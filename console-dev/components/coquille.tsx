@@ -14,6 +14,7 @@ const ICONES: Record<string, React.ReactNode> = {
   promo: <><path d="M4 9v6h4l5 4V5L8 9H4Z" /><path d="M17 9a4 4 0 0 1 0 6" /></>,
   soleil: <><circle cx="12" cy="12" r="4" /><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.2 5.2l1.4 1.4M17.4 17.4l1.4 1.4M18.8 5.2l-1.4 1.4M6.6 17.4l-1.4 1.4" /></>,
   lune: <path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z" />,
+  menu: <path d="M4 7h16M4 12h16M4 17h16" />,
 };
 
 function Icone({ nom }: { nom: string }) {
@@ -30,14 +31,30 @@ export function Coquille({
 }: { compte: Compte; actif: 'tableau' | 'apps' | 'soumissions' | 'compte' | 'sponsoring'; children: React.ReactNode }) {
   const router = useRouter();
   const [theme, setTheme] = useState<'light' | 'dark'>('light');
-  const [menuOuvert, setMenuOuvert] = useState(false);
+  // Menu latéral repliable : ouvert par défaut sur grand écran, fermé sur mobile.
+  const [ouvert, setOuvert] = useState(true);
+  const [pret, setPret] = useState(false);
 
   useEffect(() => {
     const t = (document.documentElement.dataset.theme as 'light' | 'dark') || 'light';
     setTheme(t);
+    const large = window.matchMedia('(min-width: 901px)').matches;
+    const pref = localStorage.getItem('motema-menu');
+    setOuvert(large ? pref !== 'ferme' : false);
+    setPret(true);
   }, []);
 
-  function basculer() {
+  function basculerMenu() {
+    setOuvert((v) => {
+      const suivant = !v;
+      if (window.matchMedia('(min-width: 901px)').matches) {
+        localStorage.setItem('motema-menu', suivant ? 'ouvert' : 'ferme');
+      }
+      return suivant;
+    });
+  }
+
+  function basculerTheme() {
     const suivant = theme === 'dark' ? 'light' : 'dark';
     document.documentElement.dataset.theme = suivant;
     localStorage.setItem('motema-theme', suivant);
@@ -53,23 +70,16 @@ export function Coquille({
   const initiales = compte.nom.split(' ').map((m) => m[0]).slice(0, 2).join('').toUpperCase();
 
   return (
-    <div className="shell">
-      <button
-        className="menu-bouton"
-        onClick={() => setMenuOuvert((v) => !v)}
-        aria-expanded={menuOuvert}
-        aria-controls="nav-principal"
-      >
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-          strokeWidth="1.7" strokeLinecap="round" aria-hidden="true">
-          <path d="M4 7h16M4 12h16M4 17h16" />
-        </svg>
-        Menu
-      </button>
-      <aside id="nav-principal" className={menuOuvert ? 'side ouvert' : 'side'}>
+    <div className={`shell${ouvert ? '' : ' ferme'}${pret ? ' pret' : ''}`}>
+      <aside id="nav-principal" className={`side${ouvert ? ' ouvert' : ''}`}>
         <div className="brand">
           <img className="glyph" src="/logo-motema.png" alt="Motema Store" />
           <div><b>Motema Store</b><span>Console développeur</span></div>
+          <button className="plier" onClick={basculerMenu} aria-label="Réduire le menu" title="Réduire le menu">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true">
+              <path d="M15 6l-6 6 6 6" />
+            </svg>
+          </button>
         </div>
         <nav>
           <Link href="/" className={actif === 'tableau' ? 'on' : ''}><Icone nom="tableau" />Tableau de bord</Link>
@@ -84,7 +94,7 @@ export function Coquille({
             <div><b>{compte.nom}</b><span>{compte.role}</span></div>
           </div>
           <div className="foot-actions">
-            <button onClick={basculer} aria-label="Changer de thème" style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}>
+            <button onClick={basculerTheme} aria-label="Changer de thème" style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}>
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6"
                 strokeLinecap="round" strokeLinejoin="round">{ICONES[theme === 'dark' ? 'soleil' : 'lune']}</svg>
               {theme === 'dark' ? 'Clair' : 'Sombre'}
@@ -93,7 +103,14 @@ export function Coquille({
           </div>
         </div>
       </aside>
-      <main className="main">{children}</main>
+      {ouvert && <button className="garde" onClick={basculerMenu} aria-label="Fermer le menu" tabIndex={-1} />}
+      <main className="main">
+        <button className="menu-bouton" onClick={basculerMenu} aria-expanded={ouvert} aria-controls="nav-principal">
+          <Icone nom="menu" />
+          <span>Menu</span>
+        </button>
+        {children}
+      </main>
     </div>
   );
 }

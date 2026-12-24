@@ -321,7 +321,53 @@ export class CatalogService {
         elements: remonter(nouveautes) });
     }
 
-    return { promotions, colonnes, sections, categories: categories.map((c: any) => ({
+    // Événements et offres : seuls les actifs dans leur fenêtre de dates.
+    const avecApp = async (lignes: any[]) => {
+      const resultat: any[] = [];
+      for (const r of lignes) {
+        let application: any = null;
+        if (r.application_id) {
+          const a = await one(`${BASE} where a.id = $1 and a.statut = 'PUBLIEE'`, [r.application_id]);
+          if (a) application = this.resume(a);
+        }
+        resultat.push({
+          id: r.id, titre: r.titre, description: r.description,
+          debutLe: r.debut_le, finLe: r.fin_le, mediaUrl: r.media_url,
+          reduction: r.reduction ?? null, application,
+        });
+      }
+      return resultat;
+    };
+    const evenements = await avecApp(await query(
+      `select id, titre, description, application_id, media_url, debut_le, fin_le
+         from evenement where actif and debut_le <= now() and fin_le > now()
+        order by fin_le asc limit 12`,
+    ));
+    if (evenements.length > 0) {
+      sections.push({ titre: 'Événements en cours', type: 'EVENEMENT', explication: null,
+        elements: evenements });
+    }
+    const offres = await avecApp(await query(
+      `select id, titre, description, application_id, media_url, reduction, debut_le, fin_le
+         from offre where actif and debut_le <= now() and fin_le > now()
+        order by fin_le asc limit 12`,
+    ));
+    if (offres.length > 0) {
+      sections.push({ titre: 'Offres pour vous', type: 'OFFRE', explication: null,
+        elements: offres });
+    }
+
+    // Ordre et visibilité des sections : réglés depuis l'administration.
+    const reglages = await query(`select titre, ordre, visible from section_accueil`);
+    const parTitre = new Map(reglages.map((r: any) => [r.titre, r]));
+    const rang = (t: string) => parTitre.get(t)?.ordre ?? 100;
+    const sectionsOrdonnees = sections
+      .filter((x: any) => parTitre.get(x.titre)?.visible !== false)
+      .map((x: any, i: number) => ({ x, ordre: rang(x.titre), i }))
+      .sort((a: any, b: any) => a.ordre - b.ordre || a.i - b.i)
+      .map((e: any) => e.x);
+
+    return { promotions, colonnes, sections: sectionsOrdonnees, categories: categories.map((c: any) => ({
       id: c.id, libelle: c.libelle, rubrique: c.rubrique,
       nombreApplications: Number(c.nombre_applications),
     })) };

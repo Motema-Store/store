@@ -196,4 +196,42 @@ export class AdminController {
     return this.admin.ajouterAdministrateur(body, (req as any).compte);
   }
 
+
+  @Get('accueil/sections')
+  @Roles('SUPER_ADMIN', 'ADMIN')
+  sectionsAccueil() {
+    return this.admin.sectionsAccueil();
+  }
+
+  @Put('accueil/sections')
+  @Roles('SUPER_ADMIN', 'ADMIN')
+  enregistrerSections(@Req() req: Request, @Body() body: unknown) {
+    return this.admin.enregistrerSectionsAccueil(body, (req as any).compte);
+  }
+
+  @Get('editorial/:type')
+  @Roles('SUPER_ADMIN', 'ADMIN')
+  elementsEditoriaux(@Param('type') type: string) {
+    return this.admin.elementsEditoriaux(type);
+  }
+
+  @Post('editorial/:type')
+  @Roles('SUPER_ADMIN', 'ADMIN')
+  creerElementEditorial(@Req() req: Request, @Param('type') type: string, @Body() body: unknown) {
+    return this.admin.creerElementEditorial(type, body, (req as any).compte);
+  }
+
+  @Put('editorial/:type/:id')
+  @Roles('SUPER_ADMIN', 'ADMIN')
+  majElementEditorial(@Req() req: Request, @Param('type') type: string, @Param('id') id: string, @Body() body: unknown) {
+    return this.admin.majElementEditorial(type, id, body, (req as any).compte);
+  }
+
+  @Delete('editorial/:type/:id')
+  @HttpCode(204)
+  @Roles('SUPER_ADMIN', 'ADMIN')
+  supprimerElementEditorial(@Req() req: Request, @Param('type') type: string, @Param('id') id: string) {
+    return this.admin.supprimerElementEditorial(type, id, (req as any).compte);
+  }
+
 }

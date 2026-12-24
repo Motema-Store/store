@@ -2,17 +2,19 @@ import 'package:flutter/material.dart';
 
 import '../main.dart';
 import '../theme.dart';
+import '../registre_installations.dart';
 import '../screens/fiche.dart';
 import 'image_api.dart';
 
 /// Cellule d'application : icône carrée à gauche, informations à droite.
 /// Sert dans les grilles de l'accueil, les classements et les listes complètes.
 class AppCase extends StatelessWidget {
-  const AppCase({super.key, required this.app, this.rang, this.sponsorise = false});
+  const AppCase({super.key, required this.app, this.rang, this.sponsorise = false, this.badges = const []});
 
   final Map<String, dynamic> app;
   final int? rang;
   final bool sponsorise;
+  final List<String> badges;
 
   @override
   Widget build(BuildContext context) {
@@ -76,11 +78,23 @@ class AppCase extends StatelessWidget {
                       ],
                       if (taille > 0)
                         Text(poids(taille), style: corps(11, couleur: Encre.gris)),
-                      if (sponsorise) ...[
+                      if (badges.isNotEmpty) ...[
                         const SizedBox(width: 8),
-                        Text('Sponsorisé',
-                            style: corps(10, couleur: Encre.gris, poids: FontWeight.w500)),
+                        _Badge(libelle: badges.first),
                       ],
+                      ValueListenableBuilder<Set<String>>(
+                        valueListenable: PaquetsInstalles.instance,
+                        builder: (_, installes, __) {
+                          final nomPaquet = app['packageName'] as String?;
+                          if (nomPaquet == null || !installes.contains(nomPaquet)) {
+                            return const SizedBox.shrink();
+                          }
+                          return const Padding(
+                            padding: EdgeInsets.only(left: 8),
+                            child: _Badge(libelle: 'Installée'),
+                          );
+                        },
+                      ),
                     ],
                   ),
                 ],
@@ -89,6 +103,26 @@ class AppCase extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+
+class _Badge extends StatelessWidget {
+  const _Badge({required this.libelle});
+  final String libelle;
+
+  @override
+  Widget build(BuildContext context) {
+    final sombre = Theme.of(context).brightness == Brightness.dark;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        color: sombre ? const Color(0xFF1B2940) : const Color(0xFFEAF1FF),
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Text(libelle,
+          style: corps(9.5, poids: FontWeight.w600, couleur: sombre ? Encre.azur : Encre.bleu)),
     );
   }
 }
