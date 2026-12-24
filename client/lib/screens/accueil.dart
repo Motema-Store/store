@@ -379,9 +379,23 @@ class _SectionClassement extends StatefulWidget {
 
 class _SectionClassementState extends State<_SectionClassement> {
   bool _nouveautes = false;
+  String? _categorie;
+
+  List<String> get _categories {
+    final vues = <String>{};
+    for (final e in widget.elements) {
+      final l = (e['categorie'] as Map?)?['libelle'] as String?;
+      if (l != null) vues.add(l);
+    }
+    final liste = vues.toList()..sort();
+    return liste;
+  }
 
   List<Map<String, dynamic>> get _tries {
-    final liste = [...widget.elements];
+    var liste = [...widget.elements];
+    if (_categorie != null) {
+      liste = liste.where((e) => (e['categorie'] as Map?)?['libelle'] == _categorie).toList();
+    }
     if (_nouveautes) {
       liste.sort((a, b) => ((b['misAJourLe'] ?? '') as String)
           .compareTo((a['misAJourLe'] ?? '') as String));
@@ -405,21 +419,41 @@ class _SectionClassementState extends State<_SectionClassement> {
         ),
         Padding(
           padding: const EdgeInsets.only(left: 24, bottom: 6),
-          child: Row(children: [
-            _Filtre(
-              libelle: 'Top gratuit',
-              actif: !_nouveautes,
-              onTap: () => setState(() => _nouveautes = false),
-              texte: texte,
-            ),
-            const SizedBox(width: 8),
-            _Filtre(
-              libelle: 'Top nouveautés',
-              actif: _nouveautes,
-              onTap: () => setState(() => _nouveautes = true),
-              texte: texte,
-            ),
-          ]),
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.only(right: 24),
+            child: Row(children: [
+              _Filtre(
+                libelle: 'Top gratuit',
+                actif: !_nouveautes,
+                onTap: () => setState(() => _nouveautes = false),
+                texte: texte,
+              ),
+              const SizedBox(width: 8),
+              _Filtre(
+                libelle: 'Top nouveautés',
+                actif: _nouveautes,
+                onTap: () => setState(() => _nouveautes = true),
+                texte: texte,
+              ),
+              const SizedBox(width: 16),
+              _Filtre(
+                libelle: 'Toutes catégories',
+                actif: _categorie == null,
+                onTap: () => setState(() => _categorie = null),
+                texte: texte,
+              ),
+              for (final c in _categories) ...[
+                const SizedBox(width: 8),
+                _Filtre(
+                  libelle: c,
+                  actif: _categorie == c,
+                  onTap: () => setState(() => _categorie = c),
+                  texte: texte,
+                ),
+              ],
+            ]),
+          ),
         ),
         Padding(
           padding: const EdgeInsets.only(left: 24),
