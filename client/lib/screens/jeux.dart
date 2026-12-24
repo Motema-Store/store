@@ -3,12 +3,12 @@ import '../navigation.dart';
 
 import '../main.dart';
 import '../theme.dart';
-import '../widgets/image_api.dart';
-import 'fiche.dart';
-import '../widgets/squelette.dart';
-import '../widgets/carrousel_promos.dart';
+import '../widgets/app_case.dart';
 import '../widgets/barre_navigation.dart';
+import '../widgets/carrousel_promos.dart';
+import '../widgets/squelette.dart';
 
+/// Onglet Jeux : mêmes cellules compactes que l'accueil, regroupées par genre.
 class Jeux extends StatefulWidget {
   const Jeux({super.key});
 
@@ -45,146 +45,92 @@ class _JeuxState extends State<Jeux> {
     }
   }
 
-  void _aller(int i) => allerOnglet(context, i);
+  Map<String, List<Map<String, dynamic>>> get _parGenre {
+    final groupes = <String, List<Map<String, dynamic>>>{};
+    for (final j in _jeux ?? const <Map<String, dynamic>>[]) {
+      final genre = (j['categorie'] as Map?)?['libelle'] as String? ?? 'Jeux';
+      groupes.putIfAbsent(genre, () => <Map<String, dynamic>>[]).add(j);
+    }
+    return groupes;
+  }
 
   @override
   Widget build(BuildContext context) {
     final sombre = Theme.of(context).brightness == Brightness.dark;
     final texte = sombre ? Encre.texteSombre : Encre.nuit;
+    final api = SessionScope.of(context).api;
+
     return Scaffold(
-      extendBody: true,
-      bottomNavigationBar: BarreNavigation(index: 0, onSelected: _aller),
-      appBar: AppBar(title: const Text('Jeux')),
-      body: _erreur != null
-          ? Center(
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
-                Text(_erreur!, style: corps(12.5, couleur: Encre.echec)),
-                TextButton(onPressed: _charger, child: const Text('Réessayer')),
-              ]),
-            )
-          : _jeux == null
-              ? const SqueletteListe(lignes: 6)
-              : RefreshIndicator(
-                  onRefresh: _charger,
-                  child: LayoutBuilder(builder: (context, c) {
-                    final colonnes = c.maxWidth >= 1100
-                        ? 5
-                        : c.maxWidth >= 840
-                            ? 4
-                            : c.maxWidth >= 600
-                                ? 3
-                                : 2;
-                    return CustomScrollView(slivers: [
-                      if (_promos.isNotEmpty)
-                        SliverToBoxAdapter(
-                          child: Padding(
-                            padding: const EdgeInsets.fromLTRB(24, 14, 0, 4),
-                            child: CarrouselPromos(
-                              api: SessionScope.of(context).api,
-                              promotions: _promos,
-                              titre: 'Jeux sponsorisés',
-                            ),
-                          ),
-                        ),
-                      SliverToBoxAdapter(
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(24, 12, 24, 8),
-                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            Text('À jouer maintenant', style: titre(26, couleur: texte)),
-                            const SizedBox(height: 4),
-                            Text('Des jeux pensés pour le Congo, jouables hors connexion.',
-                                style: corps(12.5, couleur: Encre.gris)),
-                          ]),
-                        ),
+      bottomNavigationBar: BarreNavigation(index: 0, onSelected: (i) => allerOnglet(context, i)),
+      body: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 1200),
+            child: _erreur != null
+                ? Center(
+                    child: Column(mainAxisSize: MainAxisSize.min, children: [
+                      Text(_erreur!, style: corps(12.5, couleur: Encre.echec)),
+                      TextButton(onPressed: _charger, child: const Text('Réessayer')),
+                    ]),
+                  )
+                : _jeux == null
+                    ? const SqueletteListe(lignes: 6, padding: EdgeInsets.all(24))
+                    : RefreshIndicator(
+                        onRefresh: _charger,
+                        child: LayoutBuilder(builder: (context, c) {
+                          final large = c.maxWidth >= 880;
+                          final colonnes = large ? 4 : 2;
+                          final groupes = _parGenre.entries.toList();
+                          return ListView(
+                            padding: EdgeInsets.zero,
+                            children: [
+                              Padding(
+                                padding: const EdgeInsets.fromLTRB(24, 16, 24, 4),
+                                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                  Text('Jeux', style: titre(26, couleur: texte)),
+                                  const SizedBox(height: 2),
+                                  Text('Des jeux pensés pour le Congo, jouables hors connexion.',
+                                      style: corps(12.5, couleur: Encre.gris)),
+                                ]),
+                              ),
+                              if (_promos.isNotEmpty)
+                                Padding(
+                                  padding: const EdgeInsets.only(left: 24, top: 6),
+                                  child: CarrouselPromos(
+                                    api: api,
+                                    promotions: _promos,
+                                    titre: 'Jeux sponsorisés',
+                                  ),
+                                ),
+                              for (final groupe in groupes) ...[
+                                Padding(
+                                  padding: const EdgeInsets.fromLTRB(24, 18, 24, 6),
+                                  child: Text('${groupe.key} · ${groupe.value.length}',
+                                      style: titre(20, couleur: texte)),
+                                ),
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(horizontal: 24),
+                                  child: GridView.builder(
+                                    shrinkWrap: true,
+                                    physics: const NeverScrollableScrollPhysics(),
+                                    itemCount: groupe.value.length,
+                                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                                      crossAxisCount: colonnes,
+                                      mainAxisExtent: 86,
+                                      crossAxisSpacing: 16,
+                                      mainAxisSpacing: 2,
+                                    ),
+                                    itemBuilder: (context, i) => AppCase(app: groupe.value[i]),
+                                  ),
+                                ),
+                              ],
+                              const SizedBox(height: 24),
+                            ],
+                          );
+                        }),
                       ),
-                      SliverPadding(
-                        padding: const EdgeInsets.fromLTRB(24, 12, 24, 110),
-                        sliver: SliverGrid(
-                          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                            crossAxisCount: colonnes,
-                            mainAxisSpacing: 16,
-                            crossAxisSpacing: 16,
-                            childAspectRatio: .95,
-                          ),
-                          delegate: SliverChildBuilderDelegate((context, i) {
-                            final a = _jeux![i];
-                            return _CarteJeu(app: a, sombre: sombre, texte: texte);
-                          }, childCount: _jeux!.length),
-                        ),
-                      ),
-                    ]);
-                  }),
-                ),
-    );
-  }
-}
-
-class _CarteJeu extends StatelessWidget {
-  const _CarteJeu({required this.app, required this.sombre, required this.texte});
-
-  final Map<String, dynamic> app;
-  final bool sombre;
-  final Color texte;
-
-  @override
-  Widget build(BuildContext context) {
-    final note = (app['note'] as num?)?.toDouble() ?? 0;
-    return GestureDetector(
-      onTap: () => Navigator.of(context).push(MaterialPageRoute(
-          builder: (_) => Fiche(slug: app['slug'] as String))),
-      child: Container(
-        decoration: BoxDecoration(
-          color: sombre ? Encre.papierSombre : Colors.white,
-          border: Border.all(color: Encre.trait),
-          borderRadius: BorderRadius.circular(14),
-          boxShadow: sombre
-              ? null
-              : const [BoxShadow(color: Color(0x0A0A1020), blurRadius: 14, offset: Offset(0, 4))],
+          ),
         ),
-        clipBehavior: Clip.antiAlias,
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Expanded(
-            child: Container(
-              width: double.infinity,
-              color: Encre.nuit,
-              child: Center(
-                child: LogoApp(
-                  api: SessionScope.of(context).api,
-                  nom: app['nom'] as String? ?? '',
-                  url: app['iconeUrl'] as String?,
-                  taille: 64,
-                  rayon: 16,
-                ),
-              ),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Row(children: [
-                Expanded(
-                  child: Text(app['nom'] as String? ?? '',
-                      maxLines: 1, overflow: TextOverflow.ellipsis,
-                      style: corps(13, poids: FontWeight.w600, couleur: texte)),
-                ),
-                if ((app['editeur'] as Map?)?['verifie'] == true)
-                  Icon(Icons.verified, size: 14,
-                      color: sombre ? Encre.azur : Encre.bleu),
-              ]),
-              const SizedBox(height: 4),
-              Row(children: [
-                if (note > 0) ...[
-                  const Icon(Icons.favorite, size: 12, color: Color(0xFFB83A3A)),
-                  const SizedBox(width: 3),
-                  Text(note.toStringAsFixed(1).replaceAll('.', ','),
-                      style: corps(10.5, poids: FontWeight.w600, couleur: Encre.gris)),
-                ] else
-                  Text((app['categorie'] as Map?)?['libelle'] as String? ?? '',
-                      style: corps(10.5, couleur: Encre.gris)),
-              ]),
-            ]),
-          ),
-        ]),
       ),
     );
   }

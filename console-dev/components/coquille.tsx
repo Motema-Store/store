@@ -15,6 +15,7 @@ const ICONES: Record<string, React.ReactNode> = {
   soleil: <><circle cx="12" cy="12" r="4" /><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.2 5.2l1.4 1.4M17.4 17.4l1.4 1.4M18.8 5.2l-1.4 1.4M6.6 17.4l-1.4 1.4" /></>,
   lune: <path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z" />,
   menu: <path d="M4 7h16M4 12h16M4 17h16" />,
+  doc: <><path d="M6.5 3h7l4.5 4.5V21H6.5z" /><path d="M13.5 3v4.5H18" /></>,
 };
 
 function Icone({ nom }: { nom: string }) {
@@ -28,7 +29,7 @@ function Icone({ nom }: { nom: string }) {
 
 export function Coquille({
   compte, actif, children,
-}: { compte: Compte; actif: 'tableau' | 'apps' | 'soumissions' | 'compte' | 'sponsoring'; children: React.ReactNode }) {
+}: { compte: Compte; actif: 'tableau' | 'apps' | 'soumissions' | 'compte' | 'sponsoring' | 'documentation'; children: React.ReactNode }) {
   const router = useRouter();
   const [theme, setTheme] = useState<'light' | 'dark'>('light');
   // Menu latéral repliable : ouvert par défaut sur grand écran, fermé sur mobile.
@@ -87,6 +88,7 @@ export function Coquille({
           <Link href="/submissions" className={actif === 'soumissions' ? 'on' : ''}><Icone nom="soumissions" />Soumissions</Link>
           <Link href="/sponsoring" className={actif === 'sponsoring' ? 'on' : ''}><Icone nom="promo" />Sponsoring</Link>
           <Link href="/compte" className={actif === 'compte' ? 'on' : ''}><Icone nom="compte" />Profil éditeur</Link>
+          <Link href="/documentation" className={actif === 'documentation' ? 'on' : ''}><Icone nom="doc" />Documentation</Link>
         </nav>
         <div className="foot">
           <div className="compte">
