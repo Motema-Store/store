@@ -17,7 +17,6 @@ export function FormulaireApp({ categories, secteurs }: { categories: Categorie[
   const router = useRouter();
   const [etape, setEtape] = useState(0);
   const [nom, setNom] = useState('');
-  const [packageName, setPackageName] = useState('');
   const [rubrique, setRubrique] = useState<'APPLICATION' | 'JEU'>('APPLICATION');
   const [categorieId, setCategorieId] = useState(categories[0]?.id ?? '');
   const [description, setDescription] = useState('');
@@ -45,9 +44,6 @@ export function FormulaireApp({ categories, secteurs }: { categories: Categorie[
   function suivant() {
     if (etape === 0) {
       if (nom.trim().length < 2) return setErreur('Le nom de l’application est requis.');
-      if (!/^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/.test(packageName)) {
-        return setErreur('L’identifiant de paquet doit ressembler à cd.editeur.application.');
-      }
       if (!categorieId) return setErreur('Choisissez une catégorie.');
     }
     if (etape === 2) {
@@ -78,7 +74,7 @@ export function FormulaireApp({ categories, secteurs }: { categories: Categorie[
     e.preventDefault();
     if (!pret) return;
     if (etape < 3) { suivant(); return; }
-    if (!nom.trim() || !packageName.trim() || !categorieId) {
+    if (!nom.trim() || !categorieId) {
       setErreur('Revenez à l’étape Informations : un champ obligatoire manque.');
       return;
     }
@@ -89,7 +85,7 @@ export function FormulaireApp({ categories, secteurs }: { categories: Categorie[
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
-        nom, packageName, rubrique,
+        nom, rubrique,
         categorieId: categorieId || filtrees[0]?.id,
         descriptionCourte: description || undefined,
         iconeUrl: icone.trim() || undefined,
@@ -176,13 +172,6 @@ export function FormulaireApp({ categories, secteurs }: { categories: Categorie[
             <span>Nom de l’application</span>
             <input value={nom} onChange={(e) => setNom(e.target.value)} maxLength={60}
               placeholder="Lipa" autoFocus />
-          </label>
-          <label>
-            <span>Identifiant de paquet</span>
-            <input className="mono" value={packageName} onChange={(e) => setPackageName(e.target.value)}
-              pattern="^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$"
-              placeholder="cd.motema.lipa" />
-            <div className="aide">Définitif après création. Format : cd.editeur.application</div>
           </label>
           <div className="full choix-rubrique">
             <button type="button"
@@ -317,7 +306,6 @@ export function FormulaireApp({ categories, secteurs }: { categories: Categorie[
             <div>
               <span className="etiquette-champ">Récapitulatif</span>
               <b>{nom || 'Sans nom'}</b>
-              <p className="mono" style={{ margin: '2px 0 0' }}>{packageName || '—'}</p>
             </div>
             <div className="recap-details">
               <span>{(categorieId ? filtrees.find((c) => c.id === categorieId)?.libelle : null) ?? '—'}</span>

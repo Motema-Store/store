@@ -174,7 +174,7 @@ export class DevService {
     const d = parse(
       z.object({
         nom: z.string().min(2).max(60),
-        packageName: z.string().regex(/^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/),
+        packageName: z.string().regex(/^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/).optional(),
         rubrique: z.enum(['APPLICATION', 'JEU']),
         categorieId: z.string().uuid(),
         descriptionCourte: z.string().max(80).optional(),
@@ -189,11 +189,6 @@ export class DevService {
       }),
       brut,
     );
-    const pris = await one(`select 1 from application where package_name = $1`, [d.packageName]);
-    if (pris) {
-      throw new ApiError(409, 'PKG_TAKEN', 'Identifiant de paquet déjà pris',
-        'Ce paquet appartient à une autre application, publiée ou non.');
-    }
     const base = d.nom.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
       .replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
     let slug = base;
@@ -201,10 +196,29 @@ export class DevService {
     while (await one(`select 1 from application where slug = $1`, [slug])) {
       slug = `${base}-${n++}`;
     }
+    let packageName = d.packageName;
+    if (!packageName) {
+      const ed = await one<{ nom_public: string }>(`select nom_public from editeur where id = $1`, [editeurId]);
+      const norm = (v: string) => v.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'app';
+      const edPart = norm(ed?.nom_public ?? 'editeur');
+      const appPart = norm(slug.replace(/-/g, '_'));
+      packageName = `cd.${edPart}.${appPart}`;
+      let suffixe = 2;
+      while (await one(`select 1 from application where package_name = $1`, [packageName])) {
+        packageName = `cd.${edPart}.${appPart}_${suffixe++}`;
+      }
+    } else {
+      const pris = await one(`select 1 from application where package_name = $1`, [packageName]);
+      if (pris) {
+        throw new ApiError(409, 'PKG_TAKEN', 'Identifiant de paquet déjà pris',
+          'Ce paquet appartient à une autre application, publiée ou non.');
+      }
+    }
     const a = await one<any>(
       `insert into application (editeur_id, package_name, nom, slug, rubrique, categorie_id, resume, icone_url, video_url, ram_min_mo, type_ecran, hashtags, statut)
        values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12::jsonb,'BROUILLON') returning *`,
-      [editeurId, d.packageName, d.nom, slug, d.rubrique, d.categorieId, d.descriptionCourte ?? null, d.iconeUrl ?? null, d.videoUrl ?? null, d.ramMinMo ?? 2048, d.typeEcran ?? 'TOUS', JSON.stringify(d.hashtags ?? [])],
+      [editeurId, packageName, d.nom, slug, d.rubrique, d.categorieId, d.descriptionCourte ?? null, d.iconeUrl ?? null, d.videoUrl ?? null, d.ramMinMo ?? 2048, d.typeEcran ?? 'TOUS', JSON.stringify(d.hashtags ?? [])],
     );
     for (const s of d.secteurs ?? []) {
       await query(`insert into application_secteur (application_id, secteur_id) values ($1,$2)
