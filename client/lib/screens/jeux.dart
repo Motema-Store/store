@@ -45,12 +45,25 @@ class _JeuxState extends State<Jeux> {
     }
   }
 
+  /// Un genre n'a de section propre que s'il réunit au moins deux jeux ;
+  /// les jeux isolés sont regroupés dans « Autres jeux » pour éviter une
+  /// rangée à moitié vide par genre.
   Map<String, List<Map<String, dynamic>>> get _parGenre {
     final groupes = <String, List<Map<String, dynamic>>>{};
+    final isoles = <Map<String, dynamic>>[];
+    final parGenre = <String, List<Map<String, dynamic>>>{};
     for (final j in _jeux ?? const <Map<String, dynamic>>[]) {
       final genre = (j['categorie'] as Map?)?['libelle'] as String? ?? 'Jeux';
-      groupes.putIfAbsent(genre, () => <Map<String, dynamic>>[]).add(j);
+      parGenre.putIfAbsent(genre, () => <Map<String, dynamic>>[]).add(j);
     }
+    parGenre.forEach((genre, liste) {
+      if (liste.length >= 2) {
+        groupes[genre] = liste;
+      } else {
+        isoles.addAll(liste);
+      }
+    });
+    if (isoles.isNotEmpty) groupes['Autres jeux'] = isoles;
     return groupes;
   }
 
