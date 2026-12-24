@@ -54,6 +54,8 @@ services:
       RATE_LIMIT: "on"
     volumes:
       - storage:/data/storage
+      - ./assets-uploads:/app/assets-public/uploads:ro
+      - ./assets-videos-uploads:/app/assets-public/videos/uploads:ro
     networks: [interne]
 
   dev:
