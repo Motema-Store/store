@@ -95,6 +95,7 @@ services:
     volumes:
       - caddy:/data
       - caddy_config:/config
+      - ./telechargements:/srv/telechargements:ro
     networks: [interne]
 
 volumes:
