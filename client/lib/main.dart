@@ -34,10 +34,16 @@ class Motema extends StatefulWidget {
 }
 
 class _MotemaState extends State<Motema> {
+  bool _introTerminee = false;
+
   @override
   void initState() {
     super.initState();
     widget.session.restaurer();
+    // Laisse le temps au M + cœur pendulaire d’être vu avant l’accueil.
+    Future<void>.delayed(const Duration(milliseconds: 1200), () {
+      if (mounted) setState(() => _introTerminee = true);
+    });
   }
 
   @override
@@ -55,7 +61,7 @@ class _MotemaState extends State<Motema> {
         home: AnimatedBuilder(
           animation: widget.session,
           builder: (context, _) {
-            if (!widget.session.pret) {
+            if (!widget.session.pret || !_introTerminee) {
               return const Scaffold(body: CoeurChargement(message: 'Ouverture du store…'));
             }
             return const Accueil();
