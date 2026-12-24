@@ -1,5 +1,7 @@
 # Motema Store — mise en ligne
 
+Voir le plan de production VPS et la liste des prérequis dans `PROD-MOTEMA.md`.
+
 La plateforme tourne sur le VPS, sur **un seul port** : `8000`.
 
 | Adresse | Contenu |
