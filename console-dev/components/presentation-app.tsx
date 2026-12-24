@@ -14,6 +14,8 @@ type App = {
   hashtags?: string[];
   ramMinMo?: number | null;
   typeEcran?: string | null;
+  descriptionLongue?: string | null;
+  resume?: string | null;
 };
 
 export function PresentationApp({ app }: { app: App }) {
@@ -25,6 +27,7 @@ export function PresentationApp({ app }: { app: App }) {
   const [tags, setTags] = useState((app.hashtags ?? []).join(', '));
   const [ram, setRam] = useState(app.ramMinMo ?? 2048);
   const [typeEcran, setTypeEcran] = useState(app.typeEcran ?? 'TOUS');
+  const [descriptionLongue, setDescriptionLongue] = useState(app.descriptionLongue ?? '');
   const [etat, setEtat] = useState<'idle' | 'envoi' | 'ok' | 'erreur'>('idle');
   const [message, setMessage] = useState('');
 
@@ -41,6 +44,7 @@ export function PresentationApp({ app }: { app: App }) {
         hashtags: tags.split(',').map((x) => x.trim()).filter(Boolean).slice(0, 12),
         ramMinMo: Number(ram) || 2048,
         typeEcran,
+        descriptionLongue,
       }),
     });
     const j = await r.json().catch(() => ({}));
@@ -93,6 +97,13 @@ export function PresentationApp({ app }: { app: App }) {
             <ChampImages valeurs={tablette} onChange={setTablette} cible="capture" max={8} />
           </div>
         </div>
+        <label className="full" style={{ marginTop: 12 }}>
+          <span>Description longue</span>
+          <textarea rows={4} value={descriptionLongue} maxLength={4000}
+            onChange={(e) => setDescriptionLongue(e.target.value)}
+            placeholder="Ce que fait l’application, pour qui, ce qui la distingue." />
+          <div className="aide">Affichée sur la fiche du store. 4000 caractères maximum.</div>
+        </label>
         <div className="presentation-actions">
           <button className="btn" type="button" onClick={enregistrer} disabled={etat === 'envoi'}>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">

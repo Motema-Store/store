@@ -40,6 +40,7 @@ class _FicheState extends State<Fiche> with WidgetsBindingObserver {
   String? _erreur;
   bool _favori = false;
   bool _infosOuvertes = false;
+  bool _descriptionOuverte = false;
   bool _telechargement = false;
   int _recus = 0;
   int _total = 0;
@@ -564,11 +565,7 @@ class _FicheState extends State<Fiche> with WidgetsBindingObserver {
                           const SizedBox(height: 20),
                           _titreSection('Description', texte),
                           const SizedBox(height: 6),
-                          ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 760),
-                            child: Text(a['descriptionLongue'] as String? ?? '',
-                                style: corps(13.5, couleur: Encre.encre2, h: 1.5)),
-                          ),
+                          _description(a, texte),
                           if ((a['tags'] as List?)?.isNotEmpty == true) ...[
                             const SizedBox(height: 10),
                             Wrap(spacing: 5, runSpacing: 5, children: [
@@ -780,6 +777,46 @@ class _FicheState extends State<Fiche> with WidgetsBindingObserver {
           ),
         ),
       ),
+    );
+  }
+
+  Widget _description(Map<String, dynamic> a, Color texte) {
+    final longue = (a['descriptionLongue'] as String? ?? '').trim();
+    final texteComplet = longue.isNotEmpty ? longue : (a['resume'] as String? ?? '').trim();
+    if (texteComplet.isEmpty) {
+      return Text('Aucune description fournie pour cette application.',
+          style: corps(12, couleur: Encre.gris));
+    }
+    final doitReplier = texteComplet.length > 160;
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 760),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        AnimatedSize(
+          duration: Mouvement.standard,
+          curve: Curves.easeOutCubic,
+          alignment: Alignment.topLeft,
+          child: Text(
+            texteComplet,
+            maxLines: doitReplier && !_descriptionOuverte ? 3 : null,
+            overflow: doitReplier && !_descriptionOuverte
+                ? TextOverflow.ellipsis
+                : TextOverflow.visible,
+            style: corps(13.5, couleur: Encre.encre2, h: 1.5),
+          ),
+        ),
+        if (doitReplier)
+          TextButton(
+            onPressed: () => setState(() => _descriptionOuverte = !_descriptionOuverte),
+            style: TextButton.styleFrom(
+              padding: EdgeInsets.zero,
+              minimumSize: const Size(0, 30),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              foregroundColor: Encre.bleu,
+            ),
+            child: Text(_descriptionOuverte ? 'Voir moins' : 'Voir plus',
+                style: corps(11.5, poids: FontWeight.w600, couleur: Encre.bleu)),
+          ),
+      ]),
     );
   }
 
