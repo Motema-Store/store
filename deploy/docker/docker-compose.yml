@@ -45,8 +45,10 @@ services:
       PUBLIC_BASE_URL: https://${HOTE_APP:-app.example.cd}
       SMS_PROVIDER: ${SMS_PROVIDER:-log}
       SMS_API_KEY: ${SMS_API_KEY:-}
+      SMS_BASE_URL: ${SMS_BASE_URL:-https://api.thelingate.com}
       SMS_SENDER: ${SMS_SENDER:-MOTEMA}
       SMS_SEND_PATH: ${SMS_SEND_PATH:-/api/v1/messages}
+      SMS_TIMEOUT_MS: ${SMS_TIMEOUT_MS:-8000}
       PUBLICATION_SCHEDULER: "on"
       RATE_LIMIT: "on"
     volumes:
