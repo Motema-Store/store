@@ -39,6 +39,7 @@ services:
       DATABASE_URL: postgres://${POSTGRES_USER:-motema}:${POSTGRES_PASSWORD}@base:5432/${POSTGRES_DB:-motema_store}
       JWT_SECRET: ${JWT_SECRET:?definir JWT_SECRET}
       OTP_SECRET: ${OTP_SECRET:?definir OTP_SECRET}
+      OTP_DEV_CODE: ${OTP_DEV_CODE:-off}
       INTERNAL_SECRET: ${INTERNAL_SECRET:?definir INTERNAL_SECRET}
       STORAGE_SECRET: ${STORAGE_SECRET:?definir STORAGE_SECRET}
       STORAGE_DIR: /data/storage

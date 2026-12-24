@@ -136,6 +136,17 @@ async function main() {
       [id, editeur, email, nom, role, hash],
     );
   }
+  const dejaPromus = await query(
+    `select count(*)::int as n from application where promotion_rang is not null`,
+  );
+  if (Number(dejaPromus[0]?.n ?? 0) === 0) {
+    const promus = await query(
+      `select id from application where statut = 'PUBLIEE' order by maj_le desc limit 6`,
+    );
+    for (let i = 0; i < promus.length; i++) {
+      await query(`update application set promotion_rang = $2 where id = $1`, [promus[i].id, String(i + 1)]);
+    }
+  }
   console.log('Jeu de démonstration en place.');
   await pool.end();
 }
