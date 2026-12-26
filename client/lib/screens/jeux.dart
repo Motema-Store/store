@@ -128,7 +128,8 @@ class _JeuxState extends State<Jeux> {
                                               ? p['resume']
                                               : p['nom'],
                                           'sousTitre': 'Sponsorisé · ${(p['editeur'] as Map?)?['nomPublic'] ?? ''}',
-                                          'image': p['mediaUrl'] ?? p['iconeUrl'],
+                                          'image': p['mediaUrl'],
+                          'logo': p['mediaUrl'] == null,
                                           'application': p,
                                         },
                                     ]),

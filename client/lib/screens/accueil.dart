@@ -127,7 +127,8 @@ class _AccueilState extends State<Accueil> {
                               ? p['resume']
                               : p['nom'],
                           'sousTitre': 'Sponsorisé · ${(p['editeur'] as Map?)?['nomPublic'] ?? ''}',
-                          'image': p['mediaUrl'] ?? p['iconeUrl'],
+                          'image': p['mediaUrl'],
+                          'logo': p['mediaUrl'] == null,
                           'application': p,
                         },
                     ]),

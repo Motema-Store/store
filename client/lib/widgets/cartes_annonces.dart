@@ -77,7 +77,25 @@ class _CarteAnnonce extends StatelessWidget {
           child: SizedBox(
             height: 176,
             child: Stack(fit: StackFit.expand, children: [
-              if (image != null && image.isNotEmpty)
+              if (carte['logo'] == true && app != null)
+                DecoratedBox(
+                  decoration: const BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft, end: Alignment.bottomRight,
+                      colors: [Color(0xFF3B2A86), Color(0xFF120E2E)],
+                    ),
+                  ),
+                  child: Center(
+                    child: LogoApp(
+                      api: api,
+                      nom: app['nom'] as String? ?? '',
+                      url: app['iconeUrl'] as String?,
+                      taille: 92,
+                      rayon: 22,
+                    ),
+                  ),
+                )
+              else if (image != null && image.isNotEmpty)
                 ImageApi(api: api, chemin: image, fit: BoxFit.cover,
                     repli: const ColoredBox(color: Color(0xFF3A1E9E)))
               else
