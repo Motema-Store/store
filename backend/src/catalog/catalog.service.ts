@@ -296,9 +296,11 @@ export class CatalogService {
       `select c.id, c.libelle, c.rubrique, c.ordre,
               count(a.id) filter (where a.statut = 'PUBLIEE')::int as nombre_applications
          from categorie c left join application a on a.categorie_id = c.id
+        where c.rubrique = $1
         group by c.id, c.libelle, c.rubrique, c.ordre
        having count(a.id) filter (where a.statut = 'PUBLIEE') > 0
-        order by c.rubrique desc, c.ordre, c.libelle`,
+        order by c.ordre, c.libelle`,
+      [rubrique],
     );
     const categoriesGarnies = await query(
       `select c.id, c.libelle, count(a.id)::int as n
