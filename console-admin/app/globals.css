@@ -571,3 +571,5 @@ td.r .lien::after {
 }
 
 .app-icone-vide { display: inline-flex; align-items: center; justify-content: center; color: var(--muted); font-size: 12px; font-weight: 600; background: var(--tint); flex: none; }
+
+.noeud-icone { display: inline-flex; align-items: center; justify-content: center; color: var(--accent); }
