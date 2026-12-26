@@ -4,7 +4,9 @@ import { urlImage } from '@/lib/images';
 export function AppNom({ nom, icone, sous }: { nom: string; icone?: string | null; sous?: string | null }) {
   return (
     <span className="app-id">
-      <img className="app-icone" src={urlImage(icone)} alt="" width={28} height={28} loading="lazy" />
+      {icone
+        ? <img className="app-icone" src={urlImage(icone)} alt="" width={28} height={28} loading="lazy" />
+        : <span className="app-icone app-icone-vide">{(nom ?? '?').slice(0, 1).toUpperCase()}</span>}
       <span>
         <b>{nom}</b>
         {sous ? <span className="sub"> · {sous}</span> : null}

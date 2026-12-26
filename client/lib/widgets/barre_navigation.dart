@@ -1,3 +1,5 @@
+import 'dart:ui' show ImageFilter;
+
 import 'package:flutter/material.dart';
 
 import '../theme.dart';
@@ -36,12 +38,16 @@ class BarreNavigation extends StatelessWidget {
         child: Center(
           heightFactor: 1,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 620),
-            child: Container(
+            constraints: const BoxConstraints(maxWidth: 440),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(34),
+              child: BackdropFilter(
+                filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+                child: Container(
           height: 68,
           padding: const EdgeInsets.symmetric(horizontal: 6),
           decoration: BoxDecoration(
-            color: const Color(0xF20A1220),
+            color: const Color(0x8C0A1220),
             borderRadius: BorderRadius.circular(34),
             border: Border.all(color: const Color(0x33FFFFFF)),
             boxShadow: const [
@@ -61,6 +67,8 @@ class BarreNavigation extends StatelessWidget {
                   ),
                 ),
             ],
+          ),
+          ),
           ),
           ),
         ),

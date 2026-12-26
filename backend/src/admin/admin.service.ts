@@ -710,13 +710,14 @@ export class AdminService {
   async elementsEditoriaux(type: string) {
     const table = this.tableEditoriale(type);
     const lignes = await query(
-      `select e.*, a.nom as app_nom, a.slug as app_slug
+      `select e.*, a.nom as app_nom, a.slug as app_slug, a.icone_url as app_icone
          from ${table} e left join application a on a.id = e.application_id
         order by e.fin_le desc limit 100`,
     );
     return { data: lignes.map((r: any) => ({
       id: r.id, titre: r.titre, description: r.description,
       applicationId: r.application_id ?? null, applicationNom: r.app_nom ?? null,
+      applicationIcone: r.app_icone ?? null,
       applicationSlug: r.app_slug ?? null, reduction: r.reduction ?? null,
       mediaUrl: r.media_url ?? null, debutLe: r.debut_le, finLe: r.fin_le,
       actif: r.actif, expire: new Date(r.fin_le).getTime() <= Date.now(),
@@ -730,12 +731,21 @@ export class AdminService {
       throw new ApiError(422, 'DATES_INVALIDES', 'Dates invalides', 'La fin doit être postérieure au début.');
     }
     const id = randomUUID();
-    await query(
-      `insert into ${table} (id, titre, description, application_id, media_url, reduction, debut_le, fin_le, actif)
-       values ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-      [id, d.titre, d.description ?? null, d.applicationId ?? null, d.mediaUrl ?? null,
-       table === 'offre' ? (d.reduction ?? null) : null, d.debutLe, d.finLe, d.actif],
-    );
+    if (table === 'offre') {
+      await query(
+        `insert into offre (id, titre, description, application_id, media_url, reduction, debut_le, fin_le, actif)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+        [id, d.titre, d.description ?? null, d.applicationId ?? null, d.mediaUrl ?? null,
+         d.reduction ?? null, d.debutLe, d.finLe, d.actif],
+      );
+    } else {
+      await query(
+        `insert into evenement (id, titre, description, application_id, media_url, debut_le, fin_le, actif)
+         values ($1, $2, $3, $4, $5, $6, $7, $8)`,
+        [id, d.titre, d.description ?? null, d.applicationId ?? null, d.mediaUrl ?? null,
+         d.debutLe, d.finLe, d.actif],
+      );
+    }
     await journaliser(this.acteur(compte), `${table}.creer`, table, id, null,
       { titre: d.titre, debutLe: d.debutLe, finLe: d.finLe });
     return { id };
@@ -749,12 +759,21 @@ export class AdminService {
     }
     const existe = await one(`select id from ${table} where id = $1`, [id]);
     if (!existe) throw introuvable('Ce contenu');
-    await query(
-      `update ${table} set titre = $2, description = $3, application_id = $4, media_url = $5,
-              reduction = $6, debut_le = $7, fin_le = $8, actif = $9 where id = $1`,
-      [id, d.titre, d.description ?? null, d.applicationId ?? null, d.mediaUrl ?? null,
-       table === 'offre' ? (d.reduction ?? null) : null, d.debutLe, d.finLe, d.actif],
-    );
+    if (table === 'offre') {
+      await query(
+        `update offre set titre = $2, description = $3, application_id = $4, media_url = $5,
+                reduction = $6, debut_le = $7, fin_le = $8, actif = $9 where id = $1`,
+        [id, d.titre, d.description ?? null, d.applicationId ?? null, d.mediaUrl ?? null,
+         d.reduction ?? null, d.debutLe, d.finLe, d.actif],
+      );
+    } else {
+      await query(
+        `update evenement set titre = $2, description = $3, application_id = $4, media_url = $5,
+                debut_le = $6, fin_le = $7, actif = $8 where id = $1`,
+        [id, d.titre, d.description ?? null, d.applicationId ?? null, d.mediaUrl ?? null,
+         d.debutLe, d.finLe, d.actif],
+      );
+    }
     await journaliser(this.acteur(compte), `${table}.modifier`, table, id, null,
       { titre: d.titre, debutLe: d.debutLe, finLe: d.finLe, actif: d.actif });
     return { id, titre: d.titre };

@@ -1,10 +1,12 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
+import { AppNom } from '@/components/identite';
 import { useState } from 'react';
 
 type Sp = {
   id: string; application: string; applicationId: string; editeur: string; type: string;
+  iconeUrl?: string | null;
   rang: number | null; categorieId: string | null; categorie: string | null; dureeJours: number; statut: string;
   debutLe: string | null; finLe: string | null; gratuit: boolean; prixCentimes: number;
   mediaUrl: string | null; mediaType: string | null; mediaLargeur: number | null; mediaHauteur: number | null;
@@ -139,7 +141,7 @@ export function AdministrationSponsoring({ campaigns, categories }: { campaigns:
                 return (
                   <>
                     <tr key={c.id}>
-                      <td><b>{c.application}</b><div className="sub">{c.editeur}</div></td>
+                      <td><AppNom nom={c.application} icone={c.iconeUrl} sous={c.editeur} /></td>
                       <td>{c.type === 'CARROUSEL' ? `Carrousel · rang ${c.rang ?? '—'}` : `Catégorie · ${c.categorie ?? '—'}`}</td>
                       <td className="sub">{court(c.debutLe)}</td>
                       <td className="sub">{court(c.finLe)}</td>

@@ -2,11 +2,12 @@
 
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
+import { AppNom } from '@/components/identite';
 
 type Section = { titre: string; ordre: number; visible: boolean };
 type Element = {
   id: string; titre: string; description: string | null;
-  applicationId: string | null; applicationNom: string | null;
+  applicationId: string | null; applicationNom: string | null; applicationIcone?: string | null;
   reduction: string | null; debutLe: string; finLe: string; actif: boolean; expire: boolean;
 };
 type App = { id: string; nom: string };
@@ -140,7 +141,7 @@ function BlocEditorial({
             {elements.map((e) => (
               <tr key={e.id}>
                 <td><b>{e.titre}</b>{e.reduction ? <span className="tag" style={{ marginLeft: 6 }}>{e.reduction}</span> : null}</td>
-                <td className="sub">{e.applicationNom ?? '—'}</td>
+                <td className="sub">{e.applicationNom ? <AppNom nom={e.applicationNom} icone={e.applicationIcone} /> : '—'}</td>
                 <td className="sub">{dateLocale(e.debutLe)} → {dateLocale(e.finLe)}</td>
                 <td>
                   <span className={`st ${e.actif && !e.expire ? 'ok' : 'neutre'}`}>

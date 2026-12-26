@@ -1,5 +1,7 @@
 'use client';
 
+import { AppNom } from '@/components/identite';
+
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { ChampMediaSponsoring } from './champ-media-sponsoring';
@@ -9,7 +11,7 @@ type App = { id: string; nom: string; statut: string };
 type Option = { rang: number; prochaineDisponibilite: string; occupe: boolean };
 type Categorie = { id: string; libelle: string; prochaineDisponibilite: string };
 type Demande = {
-  id: string; application: string; type: string; rang: number | null; categorie: string | null;
+  id: string; application: string; iconeUrl?: string | null; type: string; rang: number | null; categorie: string | null;
   dureeJours: number; statut: string; debutLe: string | null; finLe: string | null; motif: string | null;
 };
 type Options = { carrousel: Option[]; categories: Categorie[]; durees: number[]; gratuit: boolean };
@@ -134,7 +136,7 @@ export function DemandeSponsoring({ apps, options, demandes }: { apps: App[]; op
             <tbody>
               {demandes.map((d) => (
                 <tr key={d.id}>
-                  <td>{d.application}</td>
+                  <td><AppNom nom={d.application} icone={d.iconeUrl} /></td>
                   <td>{d.type === 'CARROUSEL' ? `Carrousel · rang ${d.rang}` : `Catégorie · ${d.categorie ?? '—'}`}</td>
                   <td className="sub">{date(d.debutLe)}</td>
                   <td className="sub">{date(d.finLe)}</td>
