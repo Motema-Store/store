@@ -39,6 +39,11 @@ export class CatalogController {
     return this.catalog.versions(appId);
   }
 
+  @Get('mobile/version')
+  versionMobile(@Query('paquet') paquet?: string) {
+    return this.catalog.versionMobile(paquet ?? '');
+  }
+
   @Get('publishers/:publisherId')
   editeur(@Param('publisherId') id: string) {
     return this.catalog.editeur(id);

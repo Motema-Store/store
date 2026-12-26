@@ -13,6 +13,7 @@ import '../widgets/image_api.dart';
 import 'fiche.dart';
 import '../cache_local.dart';
 import '../registre_installations.dart';
+import '../ota.dart';
 import '../navigation.dart';
 import 'categories.dart';
 import 'connexion.dart';
@@ -39,6 +40,9 @@ class _AccueilState extends State<Accueil> {
       if (mounted) _charger();
     });
     PaquetsInstalles.instance.rafraichir();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) Ota.verifier(context);
+    });
   }
 
   Future<void> _charger() async {

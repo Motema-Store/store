@@ -225,6 +225,11 @@ class Api {
   Future<Map<String, dynamic>> accueil() async =>
       await get('/home') as Map<String, dynamic>;
 
+  /// Dernière version publiée d'un paquet (mise à jour de l'application).
+  Future<Map<String, dynamic>> versionMobile(String paquet) async =>
+      await get('/mobile/version?paquet=${Uri.encodeQueryComponent(paquet)}')
+          as Map<String, dynamic>;
+
   Future<Map<String, dynamic>> rechercherPage(String q,
           {String? rubrique, String? cursor}) async {
     final params = [

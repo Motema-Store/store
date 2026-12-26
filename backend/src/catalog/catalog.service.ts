@@ -373,6 +373,35 @@ export class CatalogService {
     })) };
   }
 
+  /// Dernière version publiée d'un paquet : sert à la mise à jour de
+  /// l'application elle-même (contrôle OTA au démarrage).
+  async versionMobile(paquet: string) {
+    if (!paquet) throw validation({ paquet: 'Nom de paquet requis.' });
+    const a = await one<any>(
+      `select a.id, a.nom, a.slug, v.id as version_id, v.version_name, v.version_code,
+              v.notes, v.taille_octets
+         from application a
+         join lateral (
+           select * from version where application_id = a.id and statut = 'PUBLIEE'
+           order by version_code desc limit 1
+         ) v on true
+        where a.package_name = $1 and a.statut = 'PUBLIEE' limit 1`,
+      [paquet],
+    );
+    if (!a) return { disponible: false };
+    return {
+      disponible: true,
+      applicationId: a.id,
+      nom: a.nom,
+      slug: a.slug,
+      versionId: a.version_id,
+      versionNom: a.version_name,
+      versionCode: Number(a.version_code),
+      tailleOctets: Number(a.taille_octets ?? 0),
+      notes: a.notes ?? null,
+    };
+  }
+
   async rechercher(q: string, f: { rubrique?: string; secteur?: string; cursor?: string; limit?: string }) {
     const terme = (q ?? '').trim();
     if (terme.length < 1 || terme.length > 80) {
