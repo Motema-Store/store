@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation';
 import { apiServeur, dateCourte, libelleStatut, profil, tonStatut } from '@/lib/api';
 import { Coquille } from '@/components/coquille';
+import { Avatar } from '@/components/identite';
 import { ActionMotif } from '@/components/actions';
 
 export const dynamic = 'force-dynamic';
@@ -30,7 +31,7 @@ export default async function Utilisateurs({ searchParams }: { searchParams: Pro
             <tbody>{lignes.map((u: any) => (
               <tr key={u.id}>
                 <td className="mono">{u.telephone}</td>
-                <td>{u.nom ?? <span className="sub">—</span>}</td>
+                <td><span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}><Avatar nom={u.nom ?? u.telephone ?? '?'} />{u.nom ?? <span className="sub">—</span>}</span></td>
                 <td><span className={`st ${tonStatut(u.statut)}`}><i />{libelleStatut(u.statut)}</span></td>
                 <td className="r mono col-opt2">{u.appareils}</td>
                 <td className="r mono col-opt">{u.telechargements}</td>

@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation';
 import { apiServeur, profil } from '@/lib/api';
 import { Coquille } from '@/components/coquille';
+import { Avatar } from '@/components/identite';
 import { AjouterAdministrateur } from '@/components/ajouter-administrateur';
 
 export const dynamic = 'force-dynamic';
@@ -29,7 +30,7 @@ export default async function Equipe() {
             <tbody>
               {membres.map((m: any) => (
                 <tr key={m.id}>
-                  <td><b>{m.nom}</b></td>
+                  <td><span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}><Avatar nom={m.nom ?? m.email ?? '?'} /> <b>{m.nom}</b></span></td>
                   <td className="mono sub">{m.email}</td>
                   <td><span className="tag">{ROLES[m.role] ?? m.role}</span></td>
                 </tr>
