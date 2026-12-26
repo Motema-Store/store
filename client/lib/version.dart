@@ -2,4 +2,4 @@
 ///
 /// À incrémenter en même temps que le `version:` du pubspec à chaque
 /// publication : c'est ce que compare le contrôle de mise à jour.
-const int kVersionCode = 45;
+const int kVersionCode = 46;
