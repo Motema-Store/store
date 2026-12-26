@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { apiServeur, dateCourte, libelleStatut, profil, tonStatut } from '@/lib/api';
 import { Coquille } from '@/components/coquille';
+import { AppNom } from '@/components/identite';
 
 export const dynamic = 'force-dynamic';
 
@@ -52,7 +53,7 @@ export default async function File({ searchParams }: { searchParams: Promise<{ s
             <tbody>{lignes.map((x: any) => (
               <tr key={x.id}>
                 <td className="mono col-opt">{x.reference}</td>
-                <td><b>{x.applicationNom}</b></td>
+                <td><AppNom nom={x.applicationNom} icone={x.applicationIcone} /></td>
                 <td className="sub col-opt">{x.editeurNom}</td>
                 <td><span className={`st ${tonStatut(x.statut)}`}><i />{libelleStatut(x.statut)}</span></td>
                 <td className="sub col-opt2">{dateCourte(x.soumiseLe)}</td>

@@ -2,6 +2,7 @@ import { redirect } from 'next/navigation';
 import { apiServeur, dateCourte, libelleStatut, profil, tonStatut } from '@/lib/api';
 import { Coquille } from '@/components/coquille';
 import { ActionMotif } from '@/components/actions';
+import { AppNom } from '@/components/identite';
 
 export const dynamic = 'force-dynamic';
 
@@ -31,7 +32,7 @@ export default async function Signalements() {
             <tbody>{lignes.map((x: any) => (
               <tr key={x.id}>
                 <td><b>{x.motif}</b><div className="sub">{x.message ?? ''}</div></td>
-                <td>{x.applicationNom}</td>
+                <td><AppNom nom={x.applicationNom} icone={x.applicationIcone} /></td>
                 <td className="mono col-opt2">{x.groupe}</td>
                 <td className="sub col-opt">{x.gravite}</td>
                 <td><span className={`st ${tonStatut(x.statut)}`}><i />{libelleStatut(x.statut)}</span></td>

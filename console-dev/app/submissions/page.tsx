@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { apiServeur, dateCourte, libelleStatut, tonStatut, type Soumission } from '@/lib/api';
 import { Coquille } from '@/components/coquille';
+import { AppNom } from '@/components/identite';
 
 export const dynamic = 'force-dynamic';
 
@@ -31,7 +32,7 @@ export default async function Soumissions() {
               {items.map((s: any) => (
                 <tr key={s.id}>
                   <td className="mono">{s.reference}</td>
-                  <td><b>{s.applicationNom}</b></td>
+                  <td><AppNom nom={s.applicationNom} icone={s.applicationIcone} /></td>
                   <td className="mono sub">{s.versionNom}</td>
                   <td><span className={`st ${tonStatut(s.statut)}`}><i />{libelleStatut(s.statut)}</span></td>
                   <td className="sub">{dateCourte(s.soumiseLe)}</td>

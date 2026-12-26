@@ -95,7 +95,7 @@ export class AdminService {
     if (statut) { args.push(statut); where.push(`s.statut = $${args.length}`); }
     if (affecteA) { args.push(affecteA); where.push(`s.testeur_id = $${args.length}`); }
     const rows = await query(
-      `select s.*, a.nom as app_nom, e.nom_public as ed_nom, c.nom as testeur_nom,
+      `select s.*, a.nom as app_nom, a.icone_url as app_icone, e.nom_public as ed_nom, c.nom as testeur_nom,
               extract(epoch from now() - s.soumise_le) / 3600 as age_heures
        from soumission s
        join application a on a.id = s.application_id
@@ -110,7 +110,7 @@ export class AdminService {
         id: s.id, reference: s.reference, statut: s.statut,
         applicationId: s.application_id, versionId: s.version_id,
         soumiseLe: s.soumise_le, decideeLe: s.decidee_le,
-        applicationNom: s.app_nom, editeurNom: s.ed_nom,
+        applicationNom: s.app_nom, applicationIcone: s.app_icone ?? null, editeurNom: s.ed_nom,
         affecteA: s.testeur_id ? { id: s.testeur_id, nom: s.testeur_nom } : null,
         ageHeures: Math.round(Number(s.age_heures)),
       })),
@@ -278,6 +278,7 @@ export class AdminService {
       id: r.id, note: r.note === null ? null : Number(r.note), texte: r.texte,
       creeLe: r.cree_le, masque: r.masque, parentId: r.parent_id,
       auteur: r.auteur, application: r.application, slug: r.slug,
+      applicationIcone: r.app_icone ?? null,
     })) };
   }
 
@@ -475,7 +476,7 @@ export class AdminService {
 
   async signalements(statut?: string) {
     const rows = await query(
-      `select s.*, a.nom as app_nom,
+      `select s.*, a.nom as app_nom, a.icone_url as app_icone,
               (select count(*) from signalement s2 where s2.application_id = s.application_id and s2.motif = s.motif) as groupe
        from signalement s join application a on a.id = s.application_id
        ${statut ? 'where s.statut = $1' : ''}
@@ -486,7 +487,8 @@ export class AdminService {
       data: rows.map((s: any) => ({
         id: s.id, statut: s.statut, motif: s.motif, applicationId: s.application_id,
         message: s.message, creeLe: s.cree_le, traiteLe: s.traite_le,
-        applicationNom: s.app_nom, groupe: Number(s.groupe), gravite: 'MOYENNE',
+        applicationNom: s.app_nom, applicationIcone: s.app_icone ?? null,
+        groupe: Number(s.groupe), gravite: 'MOYENNE',
       })),
     };
   }

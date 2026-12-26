@@ -613,6 +613,7 @@ export class DevService {
     return {
       id: s.id, reference: s.reference, statut: s.statut,
       applicationId: s.application_id, versionId: s.version_id,
+      applicationNom: s.app_nom ?? null, applicationIcone: s.app_icone ?? null,
       soumiseLe: s.soumise_le, decideeLe: s.decidee_le,
     };
   }
@@ -620,7 +621,8 @@ export class DevService {
   async listerSoumissions(compte: any, statut?: string) {
     const editeurId = this.editeurDe(compte);
     const rows = await query(
-      `select s.* from soumission s join application a on a.id = s.application_id
+      `select s.*, a.nom as app_nom, a.icone_url as app_icone
+         from soumission s join application a on a.id = s.application_id
        where a.editeur_id = $1 ${statut ? 'and s.statut = $2' : ''}
        order by s.soumise_le desc`,
       statut ? [editeurId, statut] : [editeurId],

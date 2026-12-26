@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { apiServeur, dateCourte, profil } from '@/lib/api';
 import { Coquille } from '@/components/coquille';
+import { AppNom } from '@/components/identite';
 import { BoutonMasquer } from '@/components/bouton-masquer';
 
 export const dynamic = 'force-dynamic';
@@ -26,7 +27,7 @@ export default async function Avis() {
               {items.map((a: any) => (
                 <tr key={a.id}>
                   <td><b>{a.auteur}</b>{a.parentId && <span className="sub"> · réponse</span>}</td>
-                  <td><Link className="lien" href={`/soumissions`}>{a.application}</Link></td>
+                  <td><AppNom nom={a.application} icone={a.applicationIcone} /></td>
                   <td className="mono">{a.note === null ? '—' : `${a.note}/5`}</td>
                   <td style={{ maxWidth: 380 }}><span className="sub">{(a.texte ?? '—').slice(0, 180)}</span></td>
                   <td className="sub">{dateCourte(a.creeLe)}</td>

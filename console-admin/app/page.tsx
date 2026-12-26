@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { apiServeur, dateCourte, libelleStatut, profil, tonStatut } from '@/lib/api';
 import { Coquille } from '@/components/coquille';
+import { AppNom } from '@/components/identite';
 
 export const dynamic = 'force-dynamic';
 
@@ -70,7 +71,7 @@ export default async function TableauDeBord() {
             <tbody>{plusAnciennes.map((x: any) => (
               <tr key={x.id}>
                 <td className="mono">{x.reference}</td>
-                <td><b>{x.applicationNom}</b></td>
+                <td><AppNom nom={x.applicationNom} icone={x.applicationIcone} /></td>
                 <td className="sub">{x.editeurNom}</td>
                 <td className="sub">{dateCourte(x.soumiseLe)}</td>
                 <td className="r mono" style={{ color: x.ageHeures > 48 ? 'var(--bad)' : undefined }}>{x.ageHeures} h</td>
