@@ -6,8 +6,8 @@ export class CatalogController {
   constructor(private readonly catalog: CatalogService) {}
 
   @Get('home')
-  accueil(@Query('secteur') secteur?: string) {
-    return this.catalog.accueil(secteur);
+  accueil(@Query('secteur') secteur?: string, @Query('rubrique') rubrique?: string) {
+    return this.catalog.accueil(secteur, rubrique === 'JEU' ? 'JEU' : 'APPLICATION');
   }
 
   @Get('apps')

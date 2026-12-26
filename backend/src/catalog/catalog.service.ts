@@ -168,7 +168,7 @@ export class CatalogService {
     };
   }
 
-  async accueil(secteur?: string) {
+  async accueil(secteur?: string, rubrique: 'APPLICATION' | 'JEU' = 'APPLICATION') {
     const pubsActives = await query(
       `${BASE} where a.statut = 'PUBLIEE'
          and exists (select 1 from sponsoring sp where sp.application_id = a.id
@@ -206,17 +206,17 @@ export class CatalogService {
     const remonter = (rows: any[]) => rows.map((r) => this.resume(r));
 
     const populaires = await query(
-      `${BASE} where a.statut = 'PUBLIEE'
+      `${BASE} where a.statut = 'PUBLIEE' and a.rubrique = 'APPLICATION'
        order by installations desc, a.maj_le desc limit 12`,
     );
     const recommandees = await query(
-      `${BASE} where a.statut = 'PUBLIEE'
+      `${BASE} where a.statut = 'PUBLIEE' and a.rubrique = 'APPLICATION'
        order by (select round(avg(note)::numeric, 1) from avis av
                  where av.application_id = a.id and av.parent_id is null and not av.masque) desc nulls last,
                 installations desc, a.maj_le desc limit 12`,
     );
     const tendances = await query(
-      `${BASE} where a.statut = 'PUBLIEE'
+      `${BASE} where a.statut = 'PUBLIEE' and a.rubrique = 'APPLICATION'
        order by (select count(*) from telechargement t join version vv on vv.id = t.version_id
                  where vv.application_id = a.id and t.horodatage > now() - interval '7 days') desc,
                 a.maj_le desc limit 12`,
@@ -226,7 +226,7 @@ export class CatalogService {
     );
     // Tendances : uniquement ce qui a réellement bougé ces sept derniers jours.
     const tendancesSept = tendancesActives.length > 0 ? await query(
-      `${BASE} where a.statut = 'PUBLIEE'
+      `${BASE} where a.statut = 'PUBLIEE' and a.rubrique = 'APPLICATION'
          and exists (select 1 from telechargement t join version vv on vv.id = t.version_id
            where vv.application_id = a.id and t.horodatage > now() - interval '7 days')
        order by (select count(*) from telechargement t join version vv on vv.id = t.version_id
@@ -243,12 +243,9 @@ export class CatalogService {
       [productivite.id],
     ) : [];
 
-    const jeux = await query(
-      `${BASE} where a.statut = 'PUBLIEE' and a.rubrique = 'JEU'
-       order by installations desc, a.maj_le desc limit 12`,
-    );
     const nouveautes = await query(
-      `${BASE} where a.statut = 'PUBLIEE' order by a.maj_le desc, a.id desc limit 12`,
+      `${BASE} where a.statut = 'PUBLIEE' and a.rubrique = 'APPLICATION'
+       order by a.maj_le desc, a.id desc limit 12`,
     );
 
     // Sélections éditoriales : pilotées depuis l'administration.
@@ -303,6 +300,24 @@ export class CatalogService {
        having count(a.id) filter (where a.statut = 'PUBLIEE') > 0
         order by c.rubrique desc, c.ordre, c.libelle`,
     );
+    const categoriesGarnies = await query(
+      `select c.id, c.libelle, count(a.id)::int as n
+         from categorie c join application a on a.categorie_id = c.id
+        where a.statut = 'PUBLIEE' and a.rubrique = 'APPLICATION'
+        group by c.id, c.libelle having count(a.id) >= 3
+        order by count(a.id) desc, c.libelle limit 4`,
+    );
+    for (const c of categoriesGarnies) {
+      if (c.libelle === 'Productivité') continue; // déjà servie plus haut
+      const appsCategorie = await query(
+        `${BASE} where a.statut = 'PUBLIEE' and a.rubrique = 'APPLICATION' and a.categorie_id = $1
+         order by installations desc, a.maj_le desc limit 12`,
+        [c.id],
+      );
+      if (appsCategorie.length === 0) continue;
+      sections.push({ titre: c.libelle, type: 'CATEGORIE', explication: null,
+        elements: remonter(appsCategorie) });
+    }
     if (categories.length > 0) {
       sections.push({
         titre: "Catégories d'applications", type: 'CATEGORIES', explication: null,
@@ -311,10 +326,6 @@ export class CatalogService {
           nombreApplications: Number(c.nombre_applications),
         })),
       });
-    }
-    if (jeux.length > 0) {
-      sections.push({ titre: 'Jeux', type: 'CATEGORIE', explication: 'À jouer maintenant',
-        elements: remonter(jeux) });
     }
     if (nouveautes.length > 0) {
       sections.push({ titre: 'Nouveautés', type: 'NOUVEAU', explication: null,
@@ -338,20 +349,20 @@ export class CatalogService {
       }
       return resultat;
     };
-    const evenements = await avecApp(await query(
+    const evenements = (await avecApp(await query(
       `select id, titre, description, application_id, media_url, debut_le, fin_le
          from evenement where actif and debut_le <= now() and fin_le > now()
         order by fin_le asc limit 12`,
-    ));
+    ))).filter((e: any) => !e.application || e.application.rubrique === rubrique);
     if (evenements.length > 0) {
       sections.push({ titre: 'Événements en cours', type: 'EVENEMENT', explication: null,
         elements: evenements });
     }
-    const offres = await avecApp(await query(
+    const offres = (await avecApp(await query(
       `select id, titre, description, application_id, media_url, reduction, debut_le, fin_le
          from offre where actif and debut_le <= now() and fin_le > now()
         order by fin_le asc limit 12`,
-    ));
+    ))).filter((e: any) => !e.application || e.application.rubrique === rubrique);
     if (offres.length > 0) {
       sections.push({ titre: 'Offres pour vous', type: 'OFFRE', explication: null,
         elements: offres });

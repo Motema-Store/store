@@ -5,7 +5,7 @@ import '../main.dart';
 import '../theme.dart';
 import '../widgets/app_case.dart';
 import '../widgets/barre_navigation.dart';
-import '../widgets/carrousel_promos.dart';
+import '../widgets/cartes_annonces.dart';
 import '../widgets/squelette.dart';
 
 /// Onglet Jeux : mêmes cellules compactes que l'accueil, regroupées par genre.
@@ -20,6 +20,7 @@ class _JeuxState extends State<Jeux> {
   List<Map<String, dynamic>>? _jeux;
   String? _erreur;
   List<Map<String, dynamic>> _promos = [];
+  List<Map<String, dynamic>> _annonces = [];
 
   @override
   void initState() {
@@ -34,12 +35,20 @@ class _JeuxState extends State<Jeux> {
       final api = SessionScope.of(context).api;
       final r = await api.applications(rubrique: 'JEU');
       List<Map<String, dynamic>> promos = const [];
+      List<Map<String, dynamic>> annonces = const [];
       try {
-        final h = await api.accueil();
+        // Bandeaux des jeux : campagnes et événements de la rubrique JEU uniquement.
+        final h = await api.accueil(rubrique: 'JEU');
         final all = ((h['promotions'] as List?) ?? const []).cast<Map<String, dynamic>>();
         promos = all.where((p) => p['rubrique'] == 'JEU').toList();
+        annonces = ((h['sections'] as List?) ?? const [])
+            .cast<Map<String, dynamic>>()
+            .where((x) => x['type'] == 'EVENEMENT' || x['type'] == 'OFFRE')
+            .toList();
       } catch (_) {}
-      if (mounted) setState(() { _jeux = r; _promos = promos; _erreur = null; });
+      if (mounted) {
+        setState(() { _jeux = r; _promos = promos; _annonces = annonces; _erreur = null; });
+      }
     } catch (_) {
       if (mounted) setState(() => _erreur = 'Les jeux sont indisponibles.');
     }
@@ -71,7 +80,6 @@ class _JeuxState extends State<Jeux> {
   Widget build(BuildContext context) {
     final sombre = Theme.of(context).brightness == Brightness.dark;
     final texte = sombre ? Encre.texteSombre : Encre.nuit;
-    final api = SessionScope.of(context).api;
 
     return Scaffold(
       bottomNavigationBar: BarreNavigation(index: 0, onSelected: (i) => allerOnglet(context, i)),
@@ -108,12 +116,47 @@ class _JeuxState extends State<Jeux> {
                               ),
                               if (_promos.isNotEmpty)
                                 Padding(
-                                  padding: const EdgeInsets.only(left: 24, top: 6),
-                                  child: CarrouselPromos(
-                                    api: api,
-                                    promotions: _promos,
-                                    titre: 'Jeux sponsorisés',
-                                  ),
+                                  padding: const EdgeInsets.only(left: 24, top: 8),
+                                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                    Text('Sélection du moment', style: titre(20, couleur: texte)),
+                                    const SizedBox(height: 8),
+                                    RangeeAnnonces(cartes: [
+                                      for (final p in _promos.take(5))
+                                        {
+                                          'badge': 'À la une',
+                                          'titre': ((p['resume'] as String?) ?? '').trim().isNotEmpty
+                                              ? p['resume']
+                                              : p['nom'],
+                                          'sousTitre': 'Sponsorisé · ${(p['editeur'] as Map?)?['nomPublic'] ?? ''}',
+                                          'image': p['mediaUrl'] ?? p['iconeUrl'],
+                                          'application': p,
+                                        },
+                                    ]),
+                                  ]),
+                                ),
+                              for (final a in _annonces)
+                                Padding(
+                                  padding: const EdgeInsets.only(left: 24, top: 8),
+                                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                    Text(a['titre'] as String? ?? '', style: titre(20, couleur: texte)),
+                                    const SizedBox(height: 8),
+                                    RangeeAnnonces(cartes: [
+                                      for (final e in (a['elements'] as List).cast<Map<String, dynamic>>())
+                                        {
+                                          'badge': a['type'] == 'OFFRE'
+                                              ? ((e['reduction'] as String?) ?? 'Offre')
+                                              : 'Événement',
+                                          'titre': e['titre'],
+                                          'sousTitre': a['type'] == 'OFFRE'
+                                              ? 'Offre en cours'
+                                              : 'Événement en cours',
+                                          'image': e['mediaUrl'] ??
+                                              (e['application'] as Map?)?['banniereUrl'] ??
+                                              (e['application'] as Map?)?['iconeUrl'],
+                                          'application': e['application'],
+                                        },
+                                    ]),
+                                  ]),
                                 ),
                               for (final groupe in groupes) ...[
                                 Padding(

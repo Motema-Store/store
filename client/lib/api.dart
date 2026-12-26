@@ -222,8 +222,9 @@ class Api {
     return (r['data'] as List).cast<Map<String, dynamic>>();
   }
 
-  Future<Map<String, dynamic>> accueil() async =>
-      await get('/home') as Map<String, dynamic>;
+  Future<Map<String, dynamic>> accueil({String? rubrique}) async =>
+      await get(rubrique == null ? '/home' : '/home?rubrique=$rubrique')
+          as Map<String, dynamic>;
 
   /// Dernière version publiée d'un paquet (mise à jour de l'application).
   Future<Map<String, dynamic>> versionMobile(String paquet) async =>
